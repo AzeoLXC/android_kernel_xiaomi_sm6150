@@ -42,7 +42,7 @@ jobs:
           BUILD_TIME=$(TZ=Asia/Jakarta date '+%Y%m%d-%H%M')
           BUILD_DATE=$(TZ=Asia/Jakarta date '+%Y.%m.%d')
 
-          UPSTREAM_SHA=$(curl -s "https://api.github.com/repos/manipvlator/los_kernel_xiaomi_sm6150/commits/stable" | jq -r '.sha // empty')
+          UPSTREAM_SHA=$(curl -s "https://api.github.com/repos/MasMasBertelur/los_kernel_xiaomi_sm6150/commits/stable" | jq -r '.sha // empty')
           if [ -z "$UPSTREAM_SHA" ]; then
             UPSTREAM_SHA="unknown"
           fi
@@ -151,8 +151,8 @@ jobs:
           git checkout stable
           git pull origin stable
 
-          # Ingest KernelSU with SusFS (manipvlator syscall method)
-          curl -LSs "https://raw.githubusercontent.com/manipvlator/KernelSU/refs/heads/main/kernel/setup.sh" | bash -s main
+          # Ingest KernelSU with SusFS (MasMasBertelur syscall method)
+          curl -LSs "https://raw.githubusercontent.com/MasMasBertelur/KernelSU/refs/heads/main/kernel/setup.sh" | bash -s main
 
           # KernelSU main may include a newer optional SusFS UID-filter command
           # than the kernel's SusFS headers provide. Compile that handler only
@@ -309,7 +309,7 @@ jobs:
         env:
           ZIP_NAME: ${{ needs.upstream.outputs.zip_name }}
         run: |
-          git clone --depth=1 https://github.com/manipvlator/Anykernel3.git -b reforge AnyKernel3
+          git clone --depth=1 https://github.com/MasMasBertelur/Anykernel3.git -b reforge AnyKernel3
 
           # Customise AnyKernel3 Banner Text
           cat << 'EOF' > AnyKernel3/banner
@@ -377,13 +377,13 @@ jobs:
           - Kernel Version: \`${KERNEL_VERSION}\`
           - Linux Baseline: Linux 4.14.357 LTS
           - Build Time: \`${BUILD_TIME}\` (WIB)
-          - Upstream Commit: \`manipvlator/los_kernel_xiaomi_sm6150@${TREE_SHA}\`
+          - Upstream Commit: \`MasMasBertelur/los_kernel_xiaomi_sm6150@${TREE_SHA}\`
           - Compiler: ZyCromerZ Clang 17.0.0 (LLVM Integrated Assembler)
           - Cross Compilers: Greenforce GCC 64-bit (\`aarch64-elf-\`) and 32-bit (\`arm-eabi-\`)
 
           #### Integrated Components
           - In-Tree KernelSU (Syscall table tampering via \`CONFIG_KSU_TAMPER_SYSCALL_TABLE\`)
-          - SuSFS v2.3.0 Non-GKI path/mount concealment and symbol hiding
+          - SuSFS v2.4.0 Non-GKI path/mount concealment and symbol hiding
           - CPU Governors: Reflex v0.3.0r2, Vorpal v2.2, NAP optimal-idle v0.5.0, Cambyses CFS v0.6.0
           - Thermal & Power: step_wise gaming thermal governor and limits-dcvs throttle bypass
           - Battery: qcacld-3.0 Wi-Fi wakelock mitigation
