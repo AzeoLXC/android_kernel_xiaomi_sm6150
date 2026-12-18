@@ -6,7 +6,7 @@
 [![Kernel Version](https://img.shields.io/badge/Linux-4.14.357-brightgreen?style=flat-square)](https://kernel.org)
 [![Target SoC](https://img.shields.io/badge/SoC-Snapdragon%20732G%20(SM6150)-critical?style=flat-square)](https://www.qualcomm.com/)
 
-Custom Linux kernel for **Redmi Note 10 Pro / Pro Max (`sweet` / `sweetin`)**, built from the LineageOS/CAF SM6150 stable tree (`manipvlator/los_kernel_xiaomi_sm6150`). Targets AOSP-based Android 14 (U), 15 (V), and 16 (B) ROMs with integrated KernelSU, native SuSFS v2.3.0, backported CPU governors, and ZyCromerZ Clang 17 compilation.
+Custom Linux kernel for **Redmi Note 10 Pro / Pro Max (`sweet` / `sweetin`)**, built from the LineageOS/CAF SM6150 stable tree (`MasMasBertelur/los_kernel_xiaomi_sm6150`). Targets AOSP-based Android 14 (U), 15 (V), and 16 (B) ROMs with integrated KernelSU, native SuSFS v2.4.0, backported CPU governors, and ZyCromerZ Clang 17 compilation.
 
 ---
 
@@ -17,12 +17,12 @@ Custom Linux kernel for **Redmi Note 10 Pro / Pro Max (`sweet` / `sweetin`)**, b
 | Target Devices | Xiaomi Redmi Note 10 Pro / Pro Max (`sweet`, `sweetin`) |
 | Platform / SoC | Qualcomm Snapdragon 732G / SM6150 (`sdmsteppe`) |
 | Linux Version | 4.14.357 LTS |
-| Upstream Baseline | LineageOS CAF SM6150 (`manipvlator/los_kernel_xiaomi_sm6150:stable`) |
+| Upstream Baseline | LineageOS CAF SM6150 (`MasMasBertelur/los_kernel_xiaomi_sm6150:stable`) |
 | Target Android Versions | Android 14 (U), Android 15 (V), Android 16 (B) |
 | C / C++ Compiler | ZyCromerZ Clang 17.0.0 (LLVM Integrated Assembler) |
 | Cross Compilers | Greenforce GCC 64-bit (`aarch64-elf-`) and 32-bit (`arm-eabi-`) |
 | Root Implementation | In-Tree KernelSU (Syscall table tampering via `CONFIG_KSU_TAMPER_SYSCALL_TABLE`) |
-| Root Concealment | In-Tree SuSFS v2.3.0 Non-GKI (`CONFIG_KSU_SUSFS_*`) |
+| Root Concealment | In-Tree SuSFS v2.4.0 Non-GKI (`CONFIG_KSU_SUSFS_*`) |
 | Defconfig Target | `arch/arm64/configs/vendor/sweet_defconfig` |
 | Localversion | `-AzeoKernel` (`CONFIG_LOCALVERSION_AUTO=n`) |
 | Package Format | AnyKernel3 flashable zip archive |
@@ -33,7 +33,7 @@ Custom Linux kernel for **Redmi Note 10 Pro / Pro Max (`sweet` / `sweetin`)**, b
 
 ### Root & Concealment
 - **In-Tree KernelSU**: Uses the syscall table tampering method (`CONFIG_KSU_TAMPER_SYSCALL_TABLE=y`), avoiding kprobe overhead and CFI issues.
-- **SuSFS v2.3.0 Non-GKI**: Native kernel-level isolation for paths (`CONFIG_KSU_SUSFS_SUS_PATH`), mount points (`CONFIG_KSU_SUSFS_SUS_MOUNT`), file attributes (`CONFIG_KSU_SUSFS_SUS_KSTAT`), kallsyms symbol hiding (`CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS`), and open redirection (`CONFIG_KSU_SUSFS_OPEN_REDIRECT`).
+- **SuSFS v2.4.0 Non-GKI**: Native kernel-level isolation for paths (`CONFIG_KSU_SUSFS_SUS_PATH`), mount points (`CONFIG_KSU_SUSFS_SUS_MOUNT`), file attributes (`CONFIG_KSU_SUSFS_SUS_KSTAT`), kallsyms symbol hiding (`CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS`), and open redirection (`CONFIG_KSU_SUSFS_OPEN_REDIRECT`).
 - **Manager Compatibility**: In-kernel APK signature verification supports official KernelSU, KernelSU-Next, KowSU, MamboSU, and ReSukiSU manager applications.
 
 ### CPU Governors & Scheduler
@@ -71,7 +71,7 @@ Kernel releases are compiled via GitHub Actions (`workflow_dispatch`):
               ▼
 [ 2. Compile & Package ]
   ├── Setup ZyCromerZ Clang 17 and GCC cross-compilers
-  ├── Clone and link in-tree KernelSU (manipvlator source)
+  ├── Clone and link in-tree KernelSU (MasMasBertelur source)
   ├── Enforce -AzeoKernel localversion and SuSFS configs
   ├── Compile Image.gz, dtbo.img, and dtb.img
   └── Package AnyKernel3 flashable zip with SHA-256 checksum
@@ -110,7 +110,7 @@ Kernel releases are compiled via GitHub Actions (`workflow_dispatch`):
 ## Credits & Upstream
 
 - [LineageOS](https://github.com/LineageOS) — Android SM6150 kernel tree base.
-- [manipvlator](https://github.com/manipvlator) — SM6150 kernel tree maintenance, SuSFS v2.3.0 backport, and KernelSU integration.
+- [MasMasBertelur](https://github.com/MasMasBertelur) — SM6150 kernel tree maintenance, SuSFS v2.4.0 backport, and KernelSU integration.
 - [KernelSU](https://github.com/tiann/KernelSU) — Kernel root framework.
 - [SuSFS](https://gitlab.com/simonpunk/susfs4ksu) — Kernel-level root concealment.
 - [firelzrd](https://github.com/firelzrd) — Reflex, Vorpal, NAP, and Cambyses governor implementations.
