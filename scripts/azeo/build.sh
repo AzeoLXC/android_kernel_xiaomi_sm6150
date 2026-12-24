@@ -35,6 +35,9 @@ GCC32_SHA="51fe0d0bfe527d8b8c92156d41ddfddd1daca069"
 
 CLANG_VERSION="17.0.0-20230725"
 CLANG_TARBALL_URL="https://github.com/ZyCromerZ/Clang/releases/download/17.0.0-20230725-release/Clang-17.0.0-20230725.tar.gz"
+# Observed from the first verified build manifest (v1.10.0-rc1 dry build).
+# CLANG_TARBALL_SHA256 in the environment overrides this when set.
+CLANG_TARBALL_SHA256_DEFAULT="5ee4f40c6919e3e3fe0dfe8679876eb93c9748edf0b3c6e07cb3488f93efeada"
 
 DEFCONFIG="vendor/sweet_defconfig"
 LOCALVERSION="-AzeoKernel"
@@ -145,12 +148,13 @@ fetch_clang() {
     CLANG_TARBALL_SHA256_OBSERVED="unknown (cached toolchain, tarball hash not recorded)"
   fi
 
-  if [ -n "${CLANG_TARBALL_SHA256:-}" ]; then
+  CLANG_TARBALL_SHA256="${CLANG_TARBALL_SHA256:-${CLANG_TARBALL_SHA256_DEFAULT}}"
+  if [ -n "${CLANG_TARBALL_SHA256}" ]; then
     [ "${CLANG_TARBALL_SHA256_OBSERVED}" = "${CLANG_TARBALL_SHA256}" ] \
       || die "Clang tarball SHA-256 mismatch: expected ${CLANG_TARBALL_SHA256}, got ${CLANG_TARBALL_SHA256_OBSERVED}. Refusing to build with an unverified toolchain."
     log "Clang tarball SHA-256 verified"
   else
-    log "Clang tarball SHA-256: ${CLANG_TARBALL_SHA256_OBSERVED} (recorded in manifest; set CLANG_TARBALL_SHA256 to enforce it)"
+    log "Clang tarball SHA-256: ${CLANG_TARBALL_SHA256_OBSERVED} (recorded in manifest)"
   fi
 }
 
