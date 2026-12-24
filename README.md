@@ -1,145 +1,118 @@
-# Azeo Kernel for Redmi Note 10 Pro / Pro Max (`sweet` / `sweetin`)
+# Azeo Kernel for Redmi Note 10 Pro / Pro Max
 
-[![Release](https://github.com/AzeoLXC/android_kernel_xiaomi_sm6150/actions/workflows/release.yml/badge.svg)](https://github.com/AzeoLXC/android_kernel_xiaomi_sm6150/actions/workflows/release.yml)
 [![Latest release](https://img.shields.io/github/v/release/AzeoLXC/android_kernel_xiaomi_sm6150?style=flat-square)](https://github.com/AzeoLXC/android_kernel_xiaomi_sm6150/releases)
+[![Downloads](https://img.shields.io/github/downloads/AzeoLXC/android_kernel_xiaomi_sm6150/total?style=flat-square)](https://github.com/AzeoLXC/android_kernel_xiaomi_sm6150/releases)
 [![License: GPL-2.0](https://img.shields.io/badge/License-GPL--2.0-blue?style=flat-square)](COPYING)
 
-A custom Linux kernel for the Xiaomi Redmi Note 10 Pro and Pro Max, built on the
-LineageOS SM6150 tree with a maintained layer of performance, display, and root
-features on top. Source, CI, and releases all live in this one repository, so
-every release can be traced back to the exact commit it was built from.
+A custom kernel for the Xiaomi Redmi Note 10 Pro (`sweet`) and Redmi Note 10
+Pro Max (`sweetin`), tuned for smooth everyday use and gaming on AOSP-based
+custom ROMs, with KernelSU root and SuSFS concealment built in.
 
-- Devices: Redmi Note 10 Pro (`sweet`), Redmi Note 10 Pro Max (`sweetin`)
-- SoC: Qualcomm Snapdragon 732G (SM6150 / `sdmsteppe`)
-- Kernel: Linux 4.14.357-openela, localversion `-AzeoKernel`
-- Base: LineageOS `lineage-24.0` plus the feature layer described below
-- Package: AnyKernel3 flashable zip
+## Is this for you?
 
-## Compatibility, read this first
+- Your phone is a Redmi Note 10 Pro or Pro Max (`sweet` / `sweetin`).
+- You run an **AOSP-based custom ROM** on Android 14, 15, or 16.
+- Your bootloader is unlocked and you have a custom recovery installed
+  (TWRP, OrangeFox, or Lineage Recovery).
 
-- **AOSP-based custom ROMs only.** This kernel targets AOSP-based Android 14, 15,
-  and 16 ROMs. It is **not** made for MIUI or HyperOS, and flashing it there is
-  unsupported.
-- Android 14 to 16 is the target range, not a guarantee for every ROM. Custom
-  ROMs differ in vendor blobs and device trees, so a specific ROM can still
-  misbehave even if another one runs fine.
-- You need an unlocked bootloader and a custom recovery (TWRP, OrangeFox, or
-  Lineage Recovery).
-- **Back up your current `boot` and `dtbo` partitions before flashing.** That
-  backup is your rollback path if the phone does not boot.
-- Both charge pump variants found in `sweet` units are supported: LN8000 and
-  BQ2597X drivers are both enabled.
-- Flashing a custom kernel is at your own risk. If something breaks, the bug
-  report template asks for the details needed to actually look into it.
+**Not for MIUI or HyperOS.** This kernel is built for AOSP-based ROMs only.
+Flashing it on MIUI or HyperOS is unsupported and can leave your phone unable
+to boot.
 
-## Features
-
-Everything below comes from the feature layer maintained on top of the LineageOS
-base. Features are listed as they are implemented, with limits stated plainly.
-
-### Root and concealment
-
-- KernelSU (MasMasBertelur fork) integrated at build time using the syscall
-  table tampering method (`CONFIG_KSU_TAMPER_SYSCALL_TABLE`), which avoids
-  kprobe overhead on this 4.14 tree.
-- SuSFS v2.4.0 hooks in the kernel for path, mount, and kstat concealment,
-  symbol hiding, uname and cmdline spoofing, and open redirection.
-- You still need a KernelSU manager app installed separately. Manager
-  compatibility depends on the KernelSU version pinned in each release, which is
-  listed in the release notes. Check that your manager matches before flashing.
-
-### Performance
-
-- Reflex and Vorpal CPU frequency governors, backported and tuned for this SoC,
-  with Vorpal as the default choice in the defconfig.
-- KProfiles for switching performance profiles, wired into CPU and devfreq
-  boost behavior.
-- CPU input boost and devfreq boost for touch and frame commit responsiveness.
-- Thermal tuning aimed at sustained performance instead of early throttling
-  stalls. Sustained clocks still depend on your ROM thermal configuration and
-  ambient temperature, so no fixed frequency is promised.
-
-### Display and device fixes
-
-- Optional 90 Hz DTBO for supported panels. Panel variants differ between
-  units, so 90 Hz is not guaranteed on every device.
-- Display, touchscreen, audio, and camera fixes carried in the feature layer
-  for `sweet` hardware.
-- `CONFIG_HID_SONY` is enabled for Sony controllers. DualSense support is not
-  claimed for this kernel.
+Android 14 to 16 is the target range, not a promise that every single ROM
+works perfectly. ROMs differ under the hood, so if something misbehaves on
+yours, the rollback steps below get you back safely.
 
 ## Download
 
-Grab the latest build from
-[Releases](https://github.com/AzeoLXC/android_kernel_xiaomi_sm6150/releases).
-Each release contains:
+Get the latest build from the
+[Releases page](https://github.com/AzeoLXC/android_kernel_xiaomi_sm6150/releases).
 
-- `AzeoKernel-sweet-vX.Y.Z.zip`, the flashable kernel. One zip covers both
-  `sweet` and `sweetin`, the installer checks the device name before flashing.
-- `AzeoKernel-sweet-vX.Y.Z.zip.sha256`, the checksum file.
-- `build-manifest.txt`, the exact component commits and configuration the
-  release was built from.
+- `AzeoKernel-sweet-vX.Y.Z.zip` is the file you flash. One zip covers both
+  `sweet` and `sweetin`, and the installer checks your device before flashing.
+- `AzeoKernel-sweet-vX.Y.Z.zip.sha256` lets you verify the download was not
+  corrupted.
+- `build-manifest.txt` lists exactly what the release was built from, for
+  anyone who wants to check.
 
-Older wrapper-era builds (`v1.9.0-2026.12.18` and earlier) stay available in the
-[legacy repository](https://github.com/AzeoLXC/android_kernel_xiaomi_sm6150_deprecated/releases). New releases use plain semantic
-versioning: the minor version moves on an upstream sync, the patch version moves
-on a rebuild or fix against the same upstream.
+Older builds from before this repository existed are kept in the
+[legacy repository](https://github.com/AzeoLXC/android_kernel_xiaomi_sm6150_deprecated/releases).
 
 ## Install
 
-1. Download the zip and its `.sha256` file from the release page.
-2. Verify the checksum before flashing:
+1. Download the zip from the release page.
+2. **Back up your `boot` and `dtbo` partitions in recovery.** This backup is
+   your way back if anything goes wrong, do not skip it.
+3. Flash the zip in recovery. Do not wipe system or data.
+4. Reboot to system.
+5. If you want root, install a KernelSU manager app that matches the
+   KernelSU version named in the release notes. The manager is not included
+   in the zip.
 
-   ```bash
-   sha256sum -c AzeoKernel-sweet-vX.Y.Z.zip.sha256
-   ```
-
-3. Back up `boot` and `dtbo` in your recovery if you have not already.
-4. Reboot to recovery and flash the zip. Do not wipe system or data.
-5. Reboot to system.
-6. Install a KernelSU manager that matches the KernelSU version in the release
-   notes, if you want root.
+Updating later is the same: download the newer zip and flash it over the old
+one. Your apps and data are not touched.
 
 ## Rollback
 
 If the phone does not boot or behaves badly:
 
 1. Reboot to recovery.
-2. Restore your backed-up `boot` and `dtbo` partitions, or reflash your ROM
+2. Restore your backed-up `boot` and `dtbo` partitions, or reflash your ROM's
    boot image.
-3. Reboot to system. Your data partition is not touched by this kernel.
+3. Reboot to system.
 
-## Build from source
+## What you get
 
-The same script runs locally and in CI:
+- **Smoother performance.** CPU governors and boost tuning aimed at responsive
+  touch, stable frame rates, and sustained gaming performance instead of
+  early throttling. Actual clocks still depend on your ROM and temperature,
+  so no fixed frequency is promised.
+- **Performance profiles.** KProfiles lets you switch between battery,
+  balanced, and performance behavior.
+- **Optional 90 Hz display mode** on supported panels. Panel variants differ
+  between units, so 90 Hz is not guaranteed on every device.
+- **Device fixes** for display, touchscreen, audio, and camera carried in the
+  feature layer for this phone.
+- **KernelSU root with SuSFS concealment**, for apps that need root and for
+  hiding it from apps that check. You install the manager app separately.
+- **Both charge pump variants supported.** Some `sweet` units ship with an
+  LN8000 charge pump and others with a BQ2597X. Both drivers are included, so
+  charging works either way.
+- Sony controller support through the standard Sony HID driver. DualSense
+  support is not claimed.
 
-```bash
-scripts/azeo/build.sh v1.10.0
-```
+## Good to know
 
-It fetches the pinned toolchain and components into `.azeo-deps/`, applies the
-KernelSU integration, builds `Image.gz`, `dtbo.img`, and `dtb.img`, packages the
-AnyKernel3 zip, and writes the checksum and build manifest next to it. Build
-dependencies are pinned to exact commits in the script, and the manifest records
-what was actually used. A Linux host with the usual kernel build tools is
-required; CI uses Ubuntu 24.04 because the pinned Clang 17 needs its libxml2
-ABI.
+- Flashing a custom kernel is always at your own risk. Keep your backup until
+  you have used the phone normally for a while, including a full charge.
+- Each release note states its testing status honestly. Read it before
+  flashing, especially the compatibility section.
+- Something broken? Open an issue with the bug report template and fill in
+  your ROM, Android version, and device variant. Reports without those
+  details usually cannot be acted on.
 
 ## Credits
 
-- [LineageOS](https://github.com/LineageOS) for the SM6150 kernel base.
+This kernel stands on a lot of other people's work:
+
+- [LineageOS](https://github.com/LineageOS) for the SM6150 kernel base this
+  repository is built on.
 - [MasMasBertelur](https://github.com/MasMasBertelur) (manipvlator) for the
-  feature layer this kernel is built on, including the SuSFS backport, governor
-  ports, and device fixes.
+  feature layer on top of that base, including the SuSFS backport, governor
+  ports, thermal tuning, and device fixes.
 - [KernelSU](https://github.com/tiann/KernelSU) for the kernel root framework.
-- [SuSFS](https://gitlab.com/simonpunk/susfs4ksu) for kernel-level concealment.
+- [SuSFS](https://gitlab.com/simonpunk/susfs4ksu) for kernel-level root
+  concealment.
 - [firelzrd](https://github.com/firelzrd) for the Reflex, Vorpal, and related
-  scheduler work.
+  scheduler and governor work.
 - [ZyCromerZ](https://github.com/ZyCromerZ) for the Clang toolchain builds.
-- [osm0sis](https://github.com/osm0sis) for AnyKernel3.
+- [osm0sis](https://github.com/osm0sis) for AnyKernel3, the installer format
+  used by the flashable zip.
 
 ## License
 
-GPL-2.0, see [COPYING](COPYING). The kernel source in this repository is the
-corresponding source for the released binaries, together with the pinned
-component commits recorded in each release manifest.
+GPL-2.0, see [COPYING](COPYING). The full kernel source lives in this
+repository, and every release records the exact component versions it was
+built from in its `build-manifest.txt`. Developers who want to build it
+themselves can use [`scripts/azeo/build.sh`](scripts/azeo/build.sh), the same
+script CI uses.
