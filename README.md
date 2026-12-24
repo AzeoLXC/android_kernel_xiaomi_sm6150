@@ -101,7 +101,7 @@ This kernel stands on a lot of other people's work:
   feature layer on top of that base, including the SuSFS backport, governor
   ports, thermal tuning, and device fixes.
 - [KernelSU](https://github.com/tiann/KernelSU) for the kernel root framework,
-  through the [backslashxx](https://github.com/backslashxx/KernelSU) fork and
+  through the [backslashxx](https://github.com/backslashxx) fork and
   the [MasMasBertelur](https://github.com/MasMasBertelur/KernelSU) fork built
   on it, which is the version integrated here.
 - [SuSFS](https://gitlab.com/simonpunk/susfs4ksu) for kernel-level root
