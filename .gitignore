@@ -129,3 +129,25 @@ kernel/configs/android-*.cfg
 #Ignoring Android.bp link file
 #
 Android.bp
+
+# Azeo Kernel build outputs
+/out/
+/dist/
+*.zip
+*.zip.sha256
+build-manifest.txt
+release-notes.md
+
+# Pinned dependencies fetched by scripts/azeo/build.sh
+/.azeo-deps/
+
+# KernelSU integration link created by scripts/azeo/build.sh
+/drivers/kernelsu
+
+# GitHub configuration, exempt from the dotfile rule above
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
+!.github/ISSUE_TEMPLATE/
+!.github/ISSUE_TEMPLATE/*.yml
+!.github/dependabot.yml
