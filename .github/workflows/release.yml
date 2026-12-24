@@ -1,0 +1,148 @@
+# Azeo Kernel build and release workflow.
+#
+# - Pushing a tag like v1.10.0 builds the kernel and publishes a release.
+# - Running it manually (workflow_dispatch) is a dry build: same compile and
+#   packaging, artifacts uploaded to the run, but no release is created.
+#
+# Versioning: minor moves on an upstream sync, patch moves on a rebuild or
+# fix against the same upstream. Example: v1.10.0, then v1.10.1.
+#
+# Every action is pinned to a full commit SHA. Dependabot proposes updates.
+
+name: Build and Release Azeo Kernel
+
+"on":
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version label for the dry build zip, for example v1.10.0-rc1"
+        required: false
+        default: "dev"
+        type: string
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build kernel
+    # Ubuntu 24.04 is required: the pinned ZyCromerZ Clang 17 needs the
+    # libxml2 ABI shipped there.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      zip_name: ${{ steps.version.outputs.zip_name }}
+      zip_sha256: ${{ steps.package.outputs.zip_sha256 }}
+    steps:
+      - name: Check out kernel source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 1
+
+      - name: Resolve version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            VERSION="${{ github.ref_name }}"
+          elif [ -n "${INPUT_VERSION}" ] && [ "${INPUT_VERSION}" != "dev" ]; then
+            VERSION="${INPUT_VERSION}"
+          else
+            VERSION="dev-$(git rev-parse --short HEAD)"
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "zip_name=AzeoKernel-sweet-${VERSION}.zip" >> "${GITHUB_OUTPUT}"
+          echo "Building Azeo Kernel ${VERSION}"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -y
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            bc bison ca-certificates cpio curl flex git libc6-dev libelf-dev \
+            libncurses5-dev libssl-dev libxml2 lz4 make openssl python3 \
+            python-is-python3 tar wget zip zlib1g-dev
+
+      - name: Cache pinned toolchain and components
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .azeo-deps
+          key: azeo-deps-${{ hashFiles('scripts/azeo/build.sh') }}
+          restore-keys: |
+            azeo-deps-
+
+      - name: Build and package kernel
+        id: package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ZIP_NAME: ${{ steps.version.outputs.zip_name }}
+          # Set this repository variable from the first build manifest to
+          # enforce the Clang tarball checksum on every later build.
+          CLANG_TARBALL_SHA256: ${{ vars.CLANG_TARBALL_SHA256 }}
+        run: |
+          scripts/azeo/build.sh "${VERSION}" "${GITHUB_WORKSPACE}/dist"
+          ZIP_SHA256="$(awk '{print $1}' "dist/${ZIP_NAME}.sha256")"
+          echo "zip_sha256=${ZIP_SHA256}" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.version.outputs.zip_name }}
+          path: |
+            dist/${{ steps.version.outputs.zip_name }}
+            dist/${{ steps.version.outputs.zip_name }}.sha256
+            dist/build-manifest.txt
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      # Full history here, unlike the build job, because the release notes
+      # changelog is generated from the commits since the previous tag.
+      - name: Check out kernel source with history
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.build.outputs.zip_name }}
+          path: dist
+
+      - name: Generate release notes
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          ZIP_NAME: ${{ needs.build.outputs.zip_name }}
+          ZIP_SHA256: ${{ needs.build.outputs.zip_sha256 }}
+        run: |
+          scripts/azeo/release-notes.sh "${VERSION}" "${ZIP_NAME}" "${ZIP_SHA256}" release-notes.md
+          cat release-notes.md
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          tag_name: ${{ needs.build.outputs.version }}
+          name: "Azeo Kernel ${{ needs.build.outputs.version }} · sweet/sweetin"
+          body_path: release-notes.md
+          fail_on_unmatched_files: true
+          files: |
+            dist/${{ needs.build.outputs.zip_name }}
+            dist/${{ needs.build.outputs.zip_name }}.sha256
+            dist/build-manifest.txt
