@@ -1,0 +1,92 @@
+name: Bug report
+description: Report a problem with an Azeo Kernel release
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Fill in every field you can, especially the ROM
+        and kernel version. Reports without them usually cannot be reproduced
+        and may be closed until the details are added.
+
+  - type: input
+    id: rom
+    attributes:
+      label: ROM name and version
+      description: For example LineageOS 23.2, crDroid 12.x, PixelOS build date.
+      placeholder: "LineageOS 23.2 (2026-12-20 build)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: android-version
+    attributes:
+      label: Android version
+      options:
+        - "Android 14"
+        - "Android 15"
+        - "Android 16"
+        - "Other (state it in the description)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: device-variant
+    attributes:
+      label: Device variant
+      options:
+        - "sweet (Redmi Note 10 Pro)"
+        - "sweetin (Redmi Note 10 Pro Max)"
+    validations:
+      required: true
+
+  - type: input
+    id: kernel-version
+    attributes:
+      label: Azeo Kernel version
+      description: The release tag you flashed, for example v1.10.0. Include the output of uname -r if you can.
+      placeholder: "v1.10.0"
+    validations:
+      required: true
+
+  - type: input
+    id: manager
+    attributes:
+      label: KernelSU manager app and version
+      description: Which manager you use and its version. Write "none" if you do not use root.
+      placeholder: "KernelSU Manager v1.0.x"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened
+      description: What you expected, what actually happened, and the steps to reproduce it. Note whether it also happens on your ROM stock kernel.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Paste or attach logs. Useful ones: dmesg after boot, logcat around
+        the failure, and /sys/fs/pstore contents after a crash or reboot.
+        Remove anything personal before posting.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I verified the zip checksum before flashing
+          required: false
+        - label: I am on an AOSP-based ROM, not MIUI or HyperOS
+          required: true
+        - label: I searched existing issues for the same problem
+          required: false
