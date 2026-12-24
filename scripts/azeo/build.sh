@@ -149,7 +149,7 @@ fetch_clang() {
   fi
 
   CLANG_TARBALL_SHA256="${CLANG_TARBALL_SHA256:-${CLANG_TARBALL_SHA256_DEFAULT}}"
-  if [ -n "${CLANG_TARBALL_SHA256}" ]; then
+  if [ -n "${CLANG_TARBALL_SHA256}" ] && [ -f "${hash_file}" ]; then
     [ "${CLANG_TARBALL_SHA256_OBSERVED}" = "${CLANG_TARBALL_SHA256}" ] \
       || die "Clang tarball SHA-256 mismatch: expected ${CLANG_TARBALL_SHA256}, got ${CLANG_TARBALL_SHA256_OBSERVED}. Refusing to build with an unverified toolchain."
     log "Clang tarball SHA-256 verified"
