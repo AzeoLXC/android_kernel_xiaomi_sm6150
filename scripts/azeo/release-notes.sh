@@ -73,6 +73,7 @@ generate() {
   echo "- Back up your \`boot\` and \`dtbo\` partitions before flashing. That backup is your rollback path."
   echo "- Both LN8000 and BQ2597X charge pump variants are supported."
   echo "- Install a KernelSU manager that matches the KernelSU commit below if you want root."
+  echo "- Testing status: CI-verified build from pinned components, with the same kernel source and configuration as the previous wrapper-era build. Device testing of this exact build is pending, so keep your backup ready."
   echo
   echo "### What's changed"
   echo
