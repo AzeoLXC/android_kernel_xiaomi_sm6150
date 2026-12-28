@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Azeo Kernel releases
+    url: https://github.com/AzeoLXC/android_kernel_xiaomi_sm6150/releases
+    about: Download the latest Azeo Kernel build and read its release notes before flashing.
+  - name: Azeo Kernel README
+    url: https://github.com/AzeoLXC/android_kernel_xiaomi_sm6150#readme
+    about: Check compatibility, install, and rollback steps first.
