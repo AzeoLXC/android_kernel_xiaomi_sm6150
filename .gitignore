@@ -133,10 +133,11 @@ Android.bp
 # Azeo Kernel build outputs
 /out/
 /dist/
-*.zip
-*.zip.sha256
-build-manifest.txt
-release-notes.md
+/AzeoKernel-*.zip
+/AzeoKernel-*.zip.sha256
+/build-manifest.txt
+/release-notes.md
+/scripts/azeo/__pycache__/
 
 # Pinned dependencies fetched by scripts/azeo/build.sh
 /.azeo-deps/
