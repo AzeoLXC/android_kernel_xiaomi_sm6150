@@ -1,4 +1,4 @@
-# Azeo Kernel build and release workflow.
+# Azeo Kernel release workflow.
 #
 # - Pushing a tag like v1.10.0 builds the kernel and publishes a release.
 # - Running it manually (workflow_dispatch) is a dry build: same compile and
@@ -9,7 +9,7 @@
 #
 # Every action is pinned to a full commit SHA. Dependabot proposes updates.
 
-name: Build and Release Azeo Kernel
+name: Azeo Kernel Release
 
 "on":
   push:
@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   build:
-    name: Build kernel
+    name: Build Azeo Kernel
     # Ubuntu 24.04 is required: the pinned ZyCromerZ Clang 17 needs the
     # libxml2 ABI shipped there.
     runs-on: ubuntu-24.04
@@ -70,7 +70,7 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             bc bison ca-certificates cpio curl flex git libc6-dev libelf-dev \
             libncurses5-dev libssl-dev libxml2 lz4 make openssl python3 \
-            python-is-python3 tar wget zip zlib1g-dev
+            python-is-python3 tar zlib1g-dev
 
       - name: Cache pinned toolchain and components
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -85,8 +85,8 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           ZIP_NAME: ${{ steps.version.outputs.zip_name }}
-          # Set this repository variable from the first build manifest to
-          # enforce the Clang tarball checksum on every later build.
+          # Optional override. build.sh already pins the expected Clang
+          # tarball checksum and refuses a mismatch.
           CLANG_TARBALL_SHA256: ${{ vars.CLANG_TARBALL_SHA256 }}
         run: |
           scripts/azeo/build.sh "${VERSION}" "${GITHUB_WORKSPACE}/dist"
@@ -106,7 +106,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Publish release
+    name: Publish Azeo Kernel release
     needs: build
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
@@ -131,6 +131,7 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
           ZIP_NAME: ${{ needs.build.outputs.zip_name }}
           ZIP_SHA256: ${{ needs.build.outputs.zip_sha256 }}
+          RELEASE_TESTING_STATUS: ${{ vars.RELEASE_TESTING_STATUS }}
         run: |
           scripts/azeo/release-notes.sh "${VERSION}" "${ZIP_NAME}" "${ZIP_SHA256}" release-notes.md
           cat release-notes.md
@@ -139,7 +140,7 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ needs.build.outputs.version }}
-          name: "Azeo Kernel ${{ needs.build.outputs.version }} · sweet/sweetin"
+          name: "Azeo Kernel ${{ needs.build.outputs.version }} · sweet / sweetin"
           body_path: release-notes.md
           fail_on_unmatched_files: true
           files: |
