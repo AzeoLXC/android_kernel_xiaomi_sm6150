@@ -10,9 +10,8 @@
 #
 # Environment overrides:
 #   AZEO_DEPS_DIR          Where pinned dependencies are fetched (default: .azeo-deps)
-#   CLANG_TARBALL_SHA256   Expected SHA-256 of the Clang tarball. When set, the
-#                          download is verified against it. When unset, the
-#                          observed hash is recorded in the build manifest.
+#   CLANG_TARBALL_SHA256   Optional override for the pinned Clang tarball
+#                          SHA-256 below. A fresh download must match it.
 #   JOBS                   Parallel make jobs (default: nproc)
 
 set -euo pipefail
@@ -292,12 +291,12 @@ cp -a "${ANYKERNEL_PATH}/." "${STAGING}/"
 rm -rf "${STAGING}/.git"
 
 cat > "${STAGING}/banner" <<'EOF'
-Azeo Kernel: boot sequence start...
+Azeo Kernel
 Redmi Note 10 Pro / Pro Max (sweet / sweetin)
 Built by Azeo
 EOF
 
-sed -i 's/^kernel\.string=.*/kernel.string=Azeo Kernel for Redmi Note 10 Pro (sweet)/' "${STAGING}/anykernel.sh"
+sed -i 's/^kernel\.string=.*/kernel.string=Azeo Kernel for Redmi Note 10 Pro \/ Pro Max/' "${STAGING}/anykernel.sh"
 sed -i 's/^device\.name1=.*/device.name1=sweet/' "${STAGING}/anykernel.sh"
 sed -i 's/^device\.name2=.*/device.name2=sweetin/' "${STAGING}/anykernel.sh"
 
@@ -362,6 +361,9 @@ CLANG_VERSION_STRING="$("${CLANG_PATH}/bin/clang" --version | head -n 1)"
   echo "Azeo Kernel build manifest"
   echo "=========================="
   echo "Version: ${VERSION}"
+  echo "Device: Redmi Note 10 Pro / Pro Max (sweet / sweetin)"
+  echo "ROM target: AOSP-based Android 14, 15, or 16 (not MIUI or HyperOS)"
+  echo "Root: KernelSU with SuSFS (manager app installed separately)"
   echo "Zip: ${ZIP_NAME}"
   echo "Zip SHA-256: ${ZIP_SHA256}"
   echo "Kernel source commit: ${KERNEL_HEAD_SHA}"
