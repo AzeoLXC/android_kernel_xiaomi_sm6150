@@ -1,14 +1,15 @@
-name: Bug report
+name: Azeo Kernel bug report
 description: Report a problem with an Azeo Kernel release
-title: "[Bug] "
+title: "[Azeo Kernel] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Fill in every field you can, especially the ROM
-        and kernel version. Reports without them usually cannot be reproduced
-        and may be closed until the details are added.
+        Thanks for reporting an Azeo Kernel problem. Fill in every field you
+        can, especially the ROM and Azeo Kernel version. Reports without them
+        usually cannot be reproduced and may be closed until the details are
+        added. Azeo Kernel supports AOSP-based ROMs only, not MIUI or HyperOS.
 
   - type: input
     id: rom
