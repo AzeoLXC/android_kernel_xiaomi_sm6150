@@ -1,0 +1,108 @@
+name: Azeo Kernel Build CI
+
+"on":
+  push:
+    branches:
+      - stable
+    paths-ignore:
+      - "README.md"
+      - ".github/ISSUE_TEMPLATE/**"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version label for the dry build zip, for example v1.10.1-rc1"
+        required: false
+        default: "dev"
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        description: "Version label for the build zip"
+        required: true
+        type: string
+    outputs:
+      version:
+        description: "Resolved build version"
+        value: ${{ jobs.build.outputs.version }}
+      zip_name:
+        description: "Flashable zip file name"
+        value: ${{ jobs.build.outputs.zip_name }}
+      zip_sha256:
+        description: "Flashable zip SHA-256"
+        value: ${{ jobs.build.outputs.zip_sha256 }}
+
+concurrency:
+  group: azeo-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Azeo Kernel
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      zip_name: ${{ steps.version.outputs.zip_name }}
+      zip_sha256: ${{ steps.package.outputs.zip_sha256 }}
+    steps:
+      - name: Check out kernel source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          fetch-depth: 1
+
+      - name: Resolve version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "${INPUT_VERSION}" ] && [ "${INPUT_VERSION}" != "dev" ]; then
+            VERSION="${INPUT_VERSION}"
+          else
+            VERSION="dev-$(git rev-parse --short HEAD)"
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "zip_name=AzeoKernel-sweet-${VERSION}.zip" >> "${GITHUB_OUTPUT}"
+          echo "Building Azeo Kernel ${VERSION}"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -y
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            bc bison ca-certificates cpio curl flex git libc6-dev libelf-dev \
+            libncurses5-dev libssl-dev libxml2 lz4 make openssl python3 \
+            python-is-python3 tar zlib1g-dev
+
+      - name: Cache pinned toolchain and components
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .azeo-deps
+          key: azeo-deps-${{ hashFiles('scripts/azeo/build.sh') }}
+          restore-keys: |
+            azeo-deps-
+
+      - name: Build and package kernel
+        id: package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ZIP_NAME: ${{ steps.version.outputs.zip_name }}
+          CLANG_TARBALL_SHA256: ${{ vars.CLANG_TARBALL_SHA256 }}
+        run: |
+          scripts/azeo/build.sh "${VERSION}" "${GITHUB_WORKSPACE}/dist"
+          ZIP_SHA256="$(awk '{print $1}' "dist/${ZIP_NAME}.sha256")"
+          echo "zip_sha256=${ZIP_SHA256}" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.version.outputs.zip_name }}
+          path: |
+            dist/${{ steps.version.outputs.zip_name }}
+            dist/${{ steps.version.outputs.zip_name }}.sha256
+            dist/build-manifest.txt
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
