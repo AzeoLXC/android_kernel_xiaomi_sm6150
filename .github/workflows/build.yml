@@ -6,7 +6,11 @@ name: Azeo Kernel Build CI
       - stable
     paths-ignore:
       - "README.md"
+      - ".gitignore"
       - ".github/ISSUE_TEMPLATE/**"
+      - ".github/dependabot.yml"
+      - ".github/workflows/release.yml"
+      - "scripts/azeo/release-notes.sh"
   workflow_dispatch:
     inputs:
       version:
@@ -42,6 +46,7 @@ jobs:
   build:
     name: Build Azeo Kernel
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
     outputs:
@@ -76,11 +81,17 @@ jobs:
             libncurses5-dev libssl-dev libxml2 lz4 make openssl python3 \
             python-is-python3 tar zlib1g-dev
 
+      - name: Hash pinned components
+        id: pins
+        run: |
+          HASH="$(grep -E '^(KERNELSU_SHA|ANYKERNEL_SHA|GCC64_SHA|GCC32_SHA|CLANG_VERSION|CLANG_TARBALL_SHA256_DEFAULT)=' scripts/azeo/build.sh | sha256sum | awk '{print $1}')"
+          echo "hash=${HASH}" >> "${GITHUB_OUTPUT}"
+
       - name: Cache pinned toolchain and components
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .azeo-deps
-          key: azeo-deps-${{ hashFiles('scripts/azeo/build.sh') }}
+          key: azeo-deps-${{ steps.pins.outputs.hash }}
           restore-keys: |
             azeo-deps-
 
