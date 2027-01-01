@@ -25,6 +25,7 @@ jobs:
     name: Publish Azeo Kernel release
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -38,6 +39,19 @@ jobs:
         with:
           name: ${{ needs.build.outputs.zip_name }}
           path: dist
+
+      - name: Verify downloaded artifacts
+        env:
+          ZIP_NAME: ${{ needs.build.outputs.zip_name }}
+          ZIP_SHA256: ${{ needs.build.outputs.zip_sha256 }}
+        run: |
+          cd dist
+          sha256sum -c "${ZIP_NAME}.sha256"
+          ACTUAL_SHA256="$(sha256sum "${ZIP_NAME}" | awk '{print $1}')"
+          if [ "${ACTUAL_SHA256}" != "${ZIP_SHA256}" ]; then
+            echo "Downloaded zip SHA-256 ${ACTUAL_SHA256} does not match build output ${ZIP_SHA256}" >&2
+            exit 1
+          fi
 
       - name: Generate release notes
         env:
@@ -55,6 +69,7 @@ jobs:
           tag_name: ${{ needs.build.outputs.version }}
           name: "Azeo Kernel ${{ needs.build.outputs.version }} · sweet / sweetin"
           body_path: release-notes.md
+          prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
           files: |
             dist/${{ needs.build.outputs.zip_name }}
