@@ -1,26 +1,4 @@
 #!/usr/bin/env bash
-# Generate GitHub release notes for Azeo Kernel.
-#
-# Usage:
-#   scripts/azeo/release-notes.sh <version> <zip-name> <zip-sha256> [output-file]
-#
-# The same values can come from the environment instead:
-#   VERSION=v1.10.0 ZIP_NAME=AzeoKernel-sweet-v1.10.0.zip ZIP_SHA256=... \
-#     scripts/azeo/release-notes.sh
-#
-# Optional environment:
-#   RELEASE_TESTING_STATUS  One honest sentence about device testing for this
-#                           exact build. Set it per release; the default does
-#                           not claim device testing.
-#   GITHUB_REPOSITORY       owner/repo slug for compare links. GitHub Actions
-#                           provides it automatically.
-#
-# Output defaults to release-notes.md in the current directory. Pass "-" as
-# the output file to write to stdout.
-#
-# Keep the pinned component commits below in sync with scripts/azeo/build.sh.
-# The build manifest attached to the release is the authoritative record.
-
 set -euo pipefail
 
 VERSION="${1:-${VERSION:-}}"
@@ -35,7 +13,6 @@ if [ -z "${VERSION}" ] || [ -z "${ZIP_NAME}" ] || [ -z "${ZIP_SHA256}" ]; then
   exit 1
 fi
 
-# Pinned components, mirrored from scripts/azeo/build.sh.
 KERNELSU_SHA="5b9fd20d30f6a9e3158e0ba3b2c3c7114a76062a"
 ANYKERNEL_SHA="a1777bc19c1de18741a32e34c870b72f838380dd"
 GCC64_SHA="fe4e944125dc599a1b95790963e165af8d26f6d1"
@@ -45,18 +22,18 @@ CLANG_VERSION="ZyCromerZ Clang 17.0.0-20230725"
 KERNEL_HEAD_SHA="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 BUILD_DATE="$(date -u '+%d %b %Y')"
 
-# Previous release tag reachable from HEAD, excluding the tag being released.
 PREVIOUS_TAG=""
 if git rev-parse --git-dir >/dev/null 2>&1; then
   PREVIOUS_TAG="$(
-    git tag --merged HEAD --list 'v*.*.*' --sort=-v:refname \
-      | grep -vx "${VERSION}" \
-      | head -n 1 || true
+    {
+      git tag --merged HEAD --list 'v*.*.*' | grep -v -- '-' || true
+      printf '%s\n' "${VERSION}"
+    } | sort -V -u \
+      | awk -v version="${VERSION}" \
+          '$0 == version {exit} {previous = $0} END {print previous}'
   )"
 fi
 
-# Print one changelog group, capped so an upstream sync with hundreds of
-# commits stays readable. The full list is one compare link away.
 CHANGELOG_LIMIT=25
 changelog_group() {
   local title="$1" pattern="$2" subjects="$3"
