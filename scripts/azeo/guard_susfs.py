@@ -1,24 +1,4 @@
 #!/usr/bin/env python3
-"""Guard optional SuSFS UID-filter code in the pinned KernelSU tree.
-
-The pinned KernelSU may include a SuSFS UID-filter command handler and parser
-hooks that are newer than the SuSFS headers in this kernel tree. When the
-kernel headers do not define CMD_SUSFS_SET_SUS_PATH_UID_FILTER, that code
-cannot compile. This script wraps the handler and the parser calls in
-#ifdef CMD_SUSFS_SET_SUS_PATH_UID_FILTER so they compile only when the
-kernel side actually provides the command.
-
-Properties:
-  - Idempotent: running it twice changes nothing the second time.
-  - Fail-hard: if the expected code shape is not found at all, it exits
-    nonzero with a clear message instead of silently skipping. That usually
-    means the pinned KernelSU changed and a human should look before the
-    guard is adjusted or removed.
-
-Usage:
-  python3 scripts/azeo/guard_susfs.py [kernel-root]
-"""
-
 import re
 import sys
 from pathlib import Path
@@ -35,7 +15,6 @@ def fail(message: str) -> "SystemExit":
 
 
 def find_block_end(source: str, brace: int) -> int:
-    """Return the index just past the closing brace matching source[brace]."""
     depth = 0
     state = "code"
     index = brace
@@ -82,7 +61,6 @@ def find_block_end(source: str, brace: int) -> int:
 
 
 def guard_handler(kernelsu_dir: Path) -> str:
-    """Wrap the UID-filter command handler in supercall.c. Returns a status."""
     source_path = kernelsu_dir / "supercall" / "supercall.c"
     if not source_path.is_file():
         raise fail(
@@ -90,7 +68,14 @@ def guard_handler(kernelsu_dir: Path) -> str:
             "this script, and the pinned KernelSU layout may have changed."
         )
 
-    source = source_path.read_text()
+    source = source_path.read_text(encoding="utf-8")
+    if source.count(HANDLER_NEEDLE) > 1:
+        raise fail(
+            f"Found {source.count(HANDLER_NEEDLE)} SuSFS UID-filter handlers "
+            f"in {source_path}, expected exactly one. The pinned KernelSU "
+            "probably changed: check the extra handlers before extending "
+            "this guard."
+        )
     start = source.find(HANDLER_NEEDLE)
     if start < 0:
         raise fail(
@@ -119,18 +104,22 @@ def guard_handler(kernelsu_dir: Path) -> str:
         + "\n#endif"
         + source[end:]
     )
-    source_path.write_text(source)
+    source_path.write_text(source, encoding="utf-8")
     return "guarded"
 
 
 def guard_parser_calls(kernelsu_dir: Path) -> tuple[int, int]:
-    """Wrap susfs_parse_sus_path_app_strings() calls. Returns (new, existing)."""
     guard_line = f"#ifdef {GUARD}"
     newly_guarded = 0
     already_guarded = 0
+    total_calls = 0
 
     for source_path in sorted(kernelsu_dir.rglob("*.c")):
-        lines = source_path.read_text().split("\n")
+        text = source_path.read_text(encoding="utf-8")
+        total_calls += len(
+            re.findall(r"susfs_parse_sus_path_app_strings\s*\(\s*\)\s*;", text)
+        )
+        lines = text.split("\n")
         out: list[str] = []
         changed = False
         for line in lines:
@@ -150,8 +139,15 @@ def guard_parser_calls(kernelsu_dir: Path) -> tuple[int, int]:
             else:
                 out.append(line)
         if changed:
-            source_path.write_text("\n".join(out))
+            source_path.write_text("\n".join(out), encoding="utf-8")
 
+    if total_calls != newly_guarded + already_guarded:
+        raise fail(
+            f"Found {total_calls} susfs_parse_sus_path_app_strings() calls "
+            f"but only {newly_guarded + already_guarded} in the standalone "
+            "form this guard handles. The pinned KernelSU probably changed: "
+            "check the other call shapes before extending this guard."
+        )
     return newly_guarded, already_guarded
 
 
