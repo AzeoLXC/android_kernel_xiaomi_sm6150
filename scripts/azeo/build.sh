@@ -1,25 +1,6 @@
 #!/usr/bin/env bash
-# Azeo Kernel build script. The same script runs locally and in CI.
-#
-# Usage:
-#   scripts/azeo/build.sh [version] [output-dir]
-#
-# Examples:
-#   scripts/azeo/build.sh v1.10.0
-#   VERSION=v1.10.0 scripts/azeo/build.sh
-#
-# Environment overrides:
-#   AZEO_DEPS_DIR          Where pinned dependencies are fetched (default: .azeo-deps)
-#   CLANG_TARBALL_SHA256   Optional override for the pinned Clang tarball
-#                          SHA-256 below. A fresh download must match it.
-#   JOBS                   Parallel make jobs (default: nproc)
-
 set -euo pipefail
 
-# ---------------------------------------------------------------------------
-# Pinned dependencies. Update these deliberately, one commit per bump, and
-# note the reason in the commit title. Nothing here tracks a moving branch.
-# ---------------------------------------------------------------------------
 KERNELSU_REPO="https://github.com/MasMasBertelur/KernelSU.git"
 KERNELSU_SHA="5b9fd20d30f6a9e3158e0ba3b2c3c7114a76062a"
 
@@ -34,15 +15,11 @@ GCC32_SHA="51fe0d0bfe527d8b8c92156d41ddfddd1daca069"
 
 CLANG_VERSION="17.0.0-20230725"
 CLANG_TARBALL_URL="https://github.com/ZyCromerZ/Clang/releases/download/17.0.0-20230725-release/Clang-17.0.0-20230725.tar.gz"
-# Observed from the first verified build manifest (v1.10.0-rc1 dry build).
-# CLANG_TARBALL_SHA256 in the environment overrides this when set.
 CLANG_TARBALL_SHA256_DEFAULT="5ee4f40c6919e3e3fe0dfe8679876eb93c9748edf0b3c6e07cb3488f93efeada"
 
 DEFCONFIG="vendor/sweet_defconfig"
 LOCALVERSION="-AzeoKernel"
 
-# Configs that must be enabled in the final .config. The build fails and
-# lists every missing one instead of silently shipping without it.
 REQUIRED_CONFIGS=(
   CONFIG_KSU
   CONFIG_KSU_TAMPER_SYSCALL_TABLE
@@ -60,9 +37,6 @@ REQUIRED_CONFIGS=(
   CONFIG_BQ2597X_CHARGE_PUMP
 )
 
-# Configs that are enabled when the Kconfig symbol exists, but only warn when
-# it does not. CONFIG_KSU_SUSFS_TRY_UMOUNT is not defined by every SuSFS tree,
-# and scripts/config plus olddefconfig would otherwise drop it silently.
 OPTIONAL_CONFIGS=(
   CONFIG_KSU_SUSFS_TRY_UMOUNT
 )
@@ -75,6 +49,11 @@ ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 cd "${ROOT}"
 
 VERSION="${1:-${VERSION:-dev}}"
+case "${VERSION}" in
+  "" | .* | -* | *[!A-Za-z0-9._-]*)
+    die "Invalid version label: ${VERSION}"
+    ;;
+esac
 OUTPUT_DIR="${2:-${OUTPUT_DIR:-${ROOT}/dist}}"
 DEPS_DIR="${AZEO_DEPS_DIR:-${ROOT}/.azeo-deps}"
 JOBS="${JOBS:-$(nproc)}"
@@ -82,8 +61,6 @@ ZIP_NAME="AzeoKernel-sweet-${VERSION}.zip"
 
 mkdir -p "${DEPS_DIR}" "${OUTPUT_DIR}"
 
-# Reproducible build metadata. SOURCE_DATE_EPOCH comes from the HEAD commit
-# time when available so rebuilds of the same commit stay comparable.
 if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
   SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD 2>/dev/null || date +%s)"
 fi
@@ -96,9 +73,6 @@ export TZ=UTC
 
 KERNEL_HEAD_SHA="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 
-# ---------------------------------------------------------------------------
-# Dependency fetching, pinned to exact commits
-# ---------------------------------------------------------------------------
 fetch_pinned() {
   local name="$1" repo="$2" sha="$3"
   local dir="${DEPS_DIR}/${name}"
@@ -126,35 +100,33 @@ fetch_clang() {
   local dir="${DEPS_DIR}/clang"
   local tarball="${DEPS_DIR}/Clang-${CLANG_VERSION}.tar.gz"
   local hash_file="${DEPS_DIR}/clang.tarball.sha256"
+  local expected="${CLANG_TARBALL_SHA256:-${CLANG_TARBALL_SHA256_DEFAULT}}"
 
-  if [ -x "${dir}/bin/clang" ]; then
-    log "Clang already present in ${dir}"
+  if [ -x "${dir}/bin/clang" ] && [ -f "${hash_file}" ] \
+    && [ "$(cat "${hash_file}")" = "${expected}" ]; then
+    log "Clang already present in ${dir} with verified tarball SHA-256"
   else
     log "Downloading ZyCromerZ Clang ${CLANG_VERSION}"
+    rm -rf "${dir}"
     curl -fL --retry 3 -o "${tarball}" "${CLANG_TARBALL_URL}" \
       || die "Failed to download Clang tarball from ${CLANG_TARBALL_URL}"
-    sha256sum "${tarball}" | awk '{print $1}' > "${hash_file}"
+    local observed
+    observed="$(sha256sum "${tarball}" | awk '{print $1}')"
+    if [ "${observed}" != "${expected}" ]; then
+      rm -f "${tarball}"
+      die "Clang tarball SHA-256 mismatch: expected ${expected}, got ${observed}. Refusing to extract an unverified toolchain."
+    fi
     mkdir -p "${dir}"
     tar -xzf "${tarball}" -C "${dir}"
     rm -f "${tarball}"
+    [ -x "${dir}/bin/clang" ] \
+      || die "Clang binary not found at ${dir}/bin/clang after extraction"
+    printf '%s\n' "${observed}" > "${hash_file}"
+    log "Clang tarball SHA-256 verified before extraction"
   fi
 
-  [ -x "${dir}/bin/clang" ] || die "Clang binary not found at ${dir}/bin/clang after extraction"
-
-  if [ -f "${hash_file}" ]; then
-    CLANG_TARBALL_SHA256_OBSERVED="$(cat "${hash_file}")"
-  else
-    CLANG_TARBALL_SHA256_OBSERVED="unknown (cached toolchain, tarball hash not recorded)"
-  fi
-
-  CLANG_TARBALL_SHA256="${CLANG_TARBALL_SHA256:-${CLANG_TARBALL_SHA256_DEFAULT}}"
-  if [ -n "${CLANG_TARBALL_SHA256}" ] && [ -f "${hash_file}" ]; then
-    [ "${CLANG_TARBALL_SHA256_OBSERVED}" = "${CLANG_TARBALL_SHA256}" ] \
-      || die "Clang tarball SHA-256 mismatch: expected ${CLANG_TARBALL_SHA256}, got ${CLANG_TARBALL_SHA256_OBSERVED}. Refusing to build with an unverified toolchain."
-    log "Clang tarball SHA-256 verified"
-  else
-    log "Clang tarball SHA-256: ${CLANG_TARBALL_SHA256_OBSERVED} (recorded in manifest)"
-  fi
+  CLANG_TARBALL_SHA256="${expected}"
+  CLANG_TARBALL_SHA256_OBSERVED="$(cat "${hash_file}")"
 }
 
 fetch_pinned kernelsu "${KERNELSU_REPO}" "${KERNELSU_SHA}"
@@ -169,34 +141,37 @@ GCC32_PATH="${DEPS_DIR}/gcc32"
 KERNELSU_PATH="${DEPS_DIR}/kernelsu"
 ANYKERNEL_PATH="${DEPS_DIR}/anykernel3"
 
-# ---------------------------------------------------------------------------
-# KernelSU integration
-#
-# The pinned KernelSU tree is linked into drivers/kernelsu and registered in
-# drivers/Makefile and drivers/Kconfig. This mirrors what KernelSU setup.sh
-# does, without executing a script fetched from a moving branch. Every step
-# is idempotent so local rebuilds do not stack duplicate lines.
-# ---------------------------------------------------------------------------
 integrate_kernelsu() {
   [ -f "${KERNELSU_PATH}/kernel/Kconfig" ] \
     || die "KernelSU Kconfig not found at ${KERNELSU_PATH}/kernel/Kconfig. The pinned KernelSU layout may have changed; check commit ${KERNELSU_SHA}."
 
-  if [ -e drivers/kernelsu ] || [ -L drivers/kernelsu ]; then
-    log "drivers/kernelsu already present, keeping it"
+  if [ -L drivers/kernelsu ]; then
+    [ "$(readlink drivers/kernelsu)" = "${KERNELSU_PATH}/kernel" ] \
+      || die "drivers/kernelsu points to $(readlink drivers/kernelsu), not the pinned KernelSU at ${KERNELSU_PATH}/kernel. Remove it and rerun."
+    log "drivers/kernelsu already linked to pinned KernelSU"
+  elif [ -e drivers/kernelsu ]; then
+    die "drivers/kernelsu exists and is not a symlink to the pinned KernelSU. Remove it and rerun."
   else
     ln -s "${KERNELSU_PATH}/kernel" drivers/kernelsu
     log "Linked drivers/kernelsu to pinned KernelSU"
   fi
 
-  if ! grep -q 'kernelsu' drivers/Makefile; then
+  if ! grep -qxF 'obj-$(CONFIG_KSU) += kernelsu/' drivers/Makefile; then
     printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
     log "Registered kernelsu in drivers/Makefile"
   fi
 
   if ! grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig; then
-    # Insert before the closing endmenu, mirroring KernelSU setup.sh, so the
-    # KernelSU menu lands inside the Device Drivers menu.
-    sed -i '/^endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
+    local endmenu_line tmp_file
+    endmenu_line="$(awk '/^endmenu$/{line = NR} END{print line}' drivers/Kconfig)"
+    [ -n "${endmenu_line}" ] \
+      || die "No endmenu found in drivers/Kconfig. Refusing to guess where to register kernelsu."
+    tmp_file="$(mktemp)"
+    awk -v line="${endmenu_line}" \
+      'NR == line {print "source \"drivers/kernelsu/Kconfig\""} {print}' \
+      drivers/Kconfig > "${tmp_file}"
+    cat "${tmp_file}" > drivers/Kconfig
+    rm -f "${tmp_file}"
     grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig \
       || die "Failed to register kernelsu in drivers/Kconfig"
     log "Registered kernelsu in drivers/Kconfig"
@@ -205,15 +180,9 @@ integrate_kernelsu() {
 
 integrate_kernelsu
 
-# Guard optional SuSFS handlers in the pinned KernelSU against kernel headers
-# that do not define their command IDs yet. Idempotent, fails hard with a
-# clear message when the expected code shape is not found.
 log "Applying SuSFS compatibility guards"
 python3 "${SCRIPT_DIR}/guard_susfs.py" "${ROOT}"
 
-# ---------------------------------------------------------------------------
-# Configure
-# ---------------------------------------------------------------------------
 export ARCH=arm64
 export PATH="${CLANG_PATH}/bin:${GCC64_PATH}/bin:${GCC32_PATH}/bin:${PATH}"
 
@@ -232,9 +201,6 @@ scripts/config "${config_args[@]}"
 
 make O=out ARCH=arm64 olddefconfig
 
-# Assert the final .config. scripts/config happily sets symbols that Kconfig
-# does not define, and olddefconfig then drops them without a word, so the
-# only trustworthy check is the resolved config itself.
 log "Verifying required configs in out/.config"
 missing=()
 for cfg in "${REQUIRED_CONFIGS[@]}"; do
@@ -260,9 +226,6 @@ if grep -qx 'CONFIG_LOCALVERSION_AUTO=y' out/.config; then
   die "CONFIG_LOCALVERSION_AUTO is still enabled in final .config"
 fi
 
-# ---------------------------------------------------------------------------
-# Build
-# ---------------------------------------------------------------------------
 log "Building kernel with ${JOBS} jobs"
 make -j"${JOBS}" O=out ARCH=arm64 \
   LLVM=1 \
@@ -273,17 +236,12 @@ make -j"${JOBS}" O=out ARCH=arm64 \
   CROSS_COMPILE="${GCC64_PATH}/bin/aarch64-elf-" \
   CROSS_COMPILE_ARM32="${GCC32_PATH}/bin/arm-eabi-"
 
-# Required artifacts. A missing dtbo or dtb is a failed build, not a zip that
-# quietly ships without it.
 for artifact in Image.gz dtbo.img dtb.img; do
   [ -f "out/arch/arm64/boot/${artifact}" ] \
     || die "Required build artifact missing: out/arch/arm64/boot/${artifact}"
 done
 log "All required artifacts present: Image.gz, dtbo.img, dtb.img"
 
-# ---------------------------------------------------------------------------
-# Package with AnyKernel3
-# ---------------------------------------------------------------------------
 STAGING="$(mktemp -d)"
 trap 'rm -rf "${STAGING}"' EXIT
 
@@ -297,9 +255,15 @@ Built by Azeo
 EOF
 
 sed -i 's/^kernel\.string=.*/kernel.string=Azeo Kernel for Redmi Note 10 Pro \/ Pro Max/' "${STAGING}/anykernel.sh"
+sed -i 's/^do\.devicecheck=.*/do.devicecheck=1/' "${STAGING}/anykernel.sh"
 sed -i 's/^device\.name1=.*/device.name1=sweet/' "${STAGING}/anykernel.sh"
 sed -i 's/^device\.name2=.*/device.name2=sweetin/' "${STAGING}/anykernel.sh"
+sed -i 's/^\(device\.name[3-9]\)=.*/\1=/' "${STAGING}/anykernel.sh"
 
+grep -qx 'kernel.string=Azeo Kernel for Redmi Note 10 Pro / Pro Max' "${STAGING}/anykernel.sh" \
+  || die "AnyKernel3 kernel.string was not set. The pinned AnyKernel3 layout may have changed."
+grep -qx 'do.devicecheck=1' "${STAGING}/anykernel.sh" \
+  || die "AnyKernel3 do.devicecheck was not set to 1. The pinned AnyKernel3 layout may have changed."
 grep -qx 'device.name1=sweet' "${STAGING}/anykernel.sh" \
   || die "AnyKernel3 device.name1 was not set to sweet. The pinned AnyKernel3 layout may have changed."
 grep -qx 'device.name2=sweetin' "${STAGING}/anykernel.sh" \
@@ -312,8 +276,6 @@ cp out/arch/arm64/boot/dtb.img "${STAGING}/dtb.img"
 ZIP_PATH="${OUTPUT_DIR}/${ZIP_NAME}"
 rm -f "${ZIP_PATH}"
 
-# Deterministic zip: sorted entries, fixed timestamps from SOURCE_DATE_EPOCH,
-# preserved file modes, no host-specific extra fields.
 log "Packaging ${ZIP_NAME}"
 python3 - "${STAGING}" "${ZIP_PATH}" "${SOURCE_DATE_EPOCH}" <<'PY'
 import os
@@ -322,7 +284,6 @@ import time
 import zipfile
 
 staging, zip_path, epoch = sys.argv[1], sys.argv[2], int(sys.argv[3])
-# Zip timestamps cannot represent dates before 1980.
 date_time = time.gmtime(max(epoch, 315532800))[:6]
 
 entries = []
@@ -340,7 +301,10 @@ with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf
     for rel, full in entries:
         info = zipfile.ZipInfo(rel, date_time=date_time)
         info.external_attr = (os.stat(full).st_mode & 0xFFFF) << 16
-        info.compress_type = zipfile.ZIP_DEFLATED
+        if rel in ("Image.gz", "dtbo.img", "dtb.img"):
+            info.compress_type = zipfile.ZIP_STORED
+        else:
+            info.compress_type = zipfile.ZIP_DEFLATED
         with open(full, "rb") as fh:
             zf.writestr(info, fh.read())
 
@@ -351,9 +315,6 @@ ZIP_SHA256="$(sha256sum "${ZIP_PATH}" | awk '{print $1}')"
 printf '%s  %s\n' "${ZIP_SHA256}" "${ZIP_NAME}" > "${ZIP_PATH}.sha256"
 log "SHA-256: ${ZIP_SHA256}"
 
-# ---------------------------------------------------------------------------
-# Build manifest
-# ---------------------------------------------------------------------------
 MANIFEST_PATH="${OUTPUT_DIR}/build-manifest.txt"
 CLANG_VERSION_STRING="$("${CLANG_PATH}/bin/clang" --version | head -n 1)"
 
