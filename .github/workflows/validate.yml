@@ -1,4 +1,4 @@
-name: Azeo Kernel Validate
+name: Validation
 
 "on":
   push:
@@ -13,15 +13,15 @@ name: Azeo Kernel Validate
       - "scripts/azeo/**"
 
 concurrency:
-  group: azeo-validate-${{ github.ref }}
+  group: azeo-validation-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  validate:
-    name: Validate workflows and Azeo scripts
+  yaml:
+    name: Validation / YAML
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -40,6 +40,19 @@ jobs:
             yq eval '.' "${file}" > /dev/null
           done
 
+  scripts:
+    name: Validation / Scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out kernel source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Check Azeo script syntax
         run: |
           bash -n scripts/azeo/build.sh
@@ -55,6 +68,19 @@ jobs:
               exit 1
             fi
           done
+
+  release-notes:
+    name: Validation / Release Notes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out kernel source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Dry-run release notes generation
         run: |
