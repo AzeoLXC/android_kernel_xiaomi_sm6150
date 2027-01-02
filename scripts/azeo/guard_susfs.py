@@ -97,6 +97,15 @@ def guard_handler(kernelsu_dir: Path) -> str:
     brace = source.find("{", start)
     if brace < 0:
         raise fail("Could not find the opening brace of the SuSFS UID-filter handler.")
+    between = source[start + len(HANDLER_NEEDLE) : brace]
+    if between.strip():
+        raise fail(
+            "The SuSFS UID-filter handler is not followed directly by its "
+            f"opening brace (found {between.strip()!r} in between) in "
+            f"{source_path}. The pinned KernelSU probably changed the "
+            "handler shape: check it before extending this guard, because "
+            "guarding a later block would wrap unrelated code."
+        )
     end = find_block_end(source, brace)
 
     source = (
