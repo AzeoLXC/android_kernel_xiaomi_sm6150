@@ -1,4 +1,4 @@
-name: Azeo Kernel Build CI
+name: Build CI
 
 "on":
   push:
@@ -10,6 +10,7 @@ name: Azeo Kernel Build CI
       - ".github/ISSUE_TEMPLATE/**"
       - ".github/dependabot.yml"
       - ".github/workflows/release.yml"
+      - ".github/workflows/validate.yml"
       - "scripts/azeo/release-notes.sh"
   workflow_dispatch:
     inputs:
@@ -44,7 +45,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Azeo Kernel
+    name: Build CI
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -70,6 +71,16 @@ jobs:
           else
             VERSION="dev-$(git rev-parse --short HEAD)"
           fi
+          case "${VERSION}" in
+            "" | .* | -* | *[!A-Za-z0-9._-]*)
+              echo "Invalid version label: ${VERSION}" >&2
+              exit 1
+              ;;
+          esac
+          if [ "${#VERSION}" -gt 64 ]; then
+            echo "Version label too long: ${VERSION}" >&2
+            exit 1
+          fi
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
           echo "zip_name=AzeoKernel-sweet-${VERSION}.zip" >> "${GITHUB_OUTPUT}"
           echo "Building Azeo Kernel ${VERSION}"
@@ -84,8 +95,26 @@ jobs:
 
       - name: Hash pinned components
         id: pins
+        env:
+          CLANG_TARBALL_SHA256: ${{ vars.CLANG_TARBALL_SHA256 }}
+          RUNNER_OS: ${{ runner.os }}
+          RUNNER_ARCH: ${{ runner.arch }}
         run: |
-          HASH="$(grep -E '^(KERNELSU_SHA|ANYKERNEL_SHA|GCC64_SHA|GCC32_SHA|CLANG_VERSION|CLANG_TARBALL_SHA256_DEFAULT)=' scripts/azeo/build.sh | sha256sum | awk '{print $1}')"
+          for pin in KERNELSU_SHA ANYKERNEL_SHA GCC64_SHA GCC32_SHA CLANG_VERSION CLANG_TARBALL_SHA256_DEFAULT; do
+            count="$(grep -c "^${pin}=" scripts/azeo/build.sh || true)"
+            if [ "${count}" != "1" ]; then
+              echo "Expected exactly one ${pin} line in scripts/azeo/build.sh, found ${count}" >&2
+              exit 1
+            fi
+          done
+          if [ -z "${CLANG_TARBALL_SHA256}" ]; then
+            CLANG_TARBALL_SHA256="$(grep -m 1 '^CLANG_TARBALL_SHA256_DEFAULT=' scripts/azeo/build.sh | cut -d '"' -f 2)"
+          fi
+          if ! printf '%s' "${CLANG_TARBALL_SHA256}" | grep -Eq '^[0-9a-f]{64}$'; then
+            echo "CLANG_TARBALL_SHA256 must be a lowercase SHA-256 hex digest" >&2
+            exit 1
+          fi
+          HASH="$({ grep -E '^(KERNELSU_SHA|ANYKERNEL_SHA|GCC64_SHA|GCC32_SHA|CLANG_VERSION|CLANG_TARBALL_SHA256_DEFAULT)=' scripts/azeo/build.sh; printf 'CLANG_TARBALL_SHA256=%s\nRUNNER=%s/%s\n' "${CLANG_TARBALL_SHA256}" "${RUNNER_OS}" "${RUNNER_ARCH}"; } | sha256sum | awk '{print $1}')"
           echo "hash=${HASH}" >> "${GITHUB_OUTPUT}"
 
       - name: Cache pinned toolchain and components
@@ -103,7 +132,8 @@ jobs:
         run: |
           echo "Exact cache hit: ${CACHE_HIT:-false}"
           if [ -d .azeo-deps ]; then
-            du -sh .azeo-deps .azeo-deps/*
+            du -sh .azeo-deps
+            du -sh .azeo-deps/* 2>/dev/null || true
           else
             echo "No restored .azeo-deps yet"
           fi
