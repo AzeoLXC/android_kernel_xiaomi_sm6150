@@ -370,7 +370,6 @@ print(f"[azeo] Zip contains {len(entries)} files")
 PY
 
 ZIP_SHA256="$(sha256sum "${ZIP_PATH}" | awk '{print $1}')"
-printf '%s  %s\n' "${ZIP_SHA256}" "${ZIP_NAME}" > "${ZIP_PATH}.sha256"
 log "SHA-256: ${ZIP_SHA256}"
 
 MANIFEST_PATH="${OUTPUT_DIR}/build-manifest.txt"
@@ -423,7 +422,6 @@ CLANG_VERSION_STRING="$("${CLANG_PATH}/bin/clang" --version | head -n 1)"
 
 log "Done. Output in ${OUTPUT_DIR}:"
 log "  ${ZIP_NAME}"
-log "  ${ZIP_NAME}.sha256"
 log "  build-manifest.txt"
 if [ -n "$(git status --porcelain -- drivers/Makefile drivers/Kconfig 2>/dev/null)" ]; then
   log "Note: KernelSU integration modified tracked drivers/Makefile and/or drivers/Kconfig in this checkout. Do not commit those lines; a fresh clone has no drivers/kernelsu until this script runs."
