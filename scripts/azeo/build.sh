@@ -224,6 +224,9 @@ integrate_kernelsu() {
 }
 
 integrate_kernelsu
+if [ -n "$(git status --porcelain -- drivers/Makefile drivers/Kconfig 2>/dev/null)" ]; then
+  log "Note: KernelSU integration modified tracked drivers/Makefile and/or drivers/Kconfig in this checkout. Do not commit those lines; a fresh clone has no drivers/kernelsu until this script runs."
+fi
 
 log "Applying SuSFS compatibility guards"
 python3 "${SCRIPT_DIR}/guard_susfs.py" "${ROOT}"
@@ -423,6 +426,3 @@ CLANG_VERSION_STRING="$("${CLANG_PATH}/bin/clang" --version | head -n 1)"
 log "Done. Output in ${OUTPUT_DIR}:"
 log "  ${ZIP_NAME}"
 log "  build-manifest.txt"
-if [ -n "$(git status --porcelain -- drivers/Makefile drivers/Kconfig 2>/dev/null)" ]; then
-  log "Note: KernelSU integration modified tracked drivers/Makefile and/or drivers/Kconfig in this checkout. Do not commit those lines; a fresh clone has no drivers/kernelsu until this script runs."
-fi
