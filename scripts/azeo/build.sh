@@ -139,8 +139,17 @@ fetch_pinned() {
   mkdir -p "${dir}"
   git -C "${dir}" init --quiet
   git -C "${dir}" remote add origin "${repo}"
-  git -C "${dir}" fetch --quiet --depth 1 origin "${sha}" \
-    || die "Failed to fetch ${name} commit ${sha} from ${repo}"
+  local attempt
+  for attempt in 1 2 3; do
+    if git -C "${dir}" fetch --quiet --depth 1 origin "${sha}"; then
+      break
+    fi
+    if [ "${attempt}" = "3" ]; then
+      die "Failed to fetch ${name} commit ${sha} from ${repo} after 3 attempts"
+    fi
+    log "Fetch of ${name} failed (attempt ${attempt}/3), retrying"
+    sleep $((attempt * 5))
+  done
   git -C "${dir}" checkout --quiet FETCH_HEAD
 
   local actual
