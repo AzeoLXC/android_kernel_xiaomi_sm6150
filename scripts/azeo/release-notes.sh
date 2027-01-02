@@ -13,11 +13,22 @@ if [ -z "${VERSION}" ] || [ -z "${ZIP_NAME}" ] || [ -z "${ZIP_SHA256}" ]; then
   exit 1
 fi
 
-KERNELSU_SHA="5b9fd20d30f6a9e3158e0ba3b2c3c7114a76062a"
-ANYKERNEL_SHA="a1777bc19c1de18741a32e34c870b72f838380dd"
-GCC64_SHA="fe4e944125dc599a1b95790963e165af8d26f6d1"
-GCC32_SHA="51fe0d0bfe527d8b8c92156d41ddfddd1daca069"
-CLANG_VERSION="ZyCromerZ Clang 17.0.0-20230725"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BUILD_SCRIPT="${SCRIPT_DIR}/build.sh"
+pin_value() {
+  local value
+  value="$(grep -m 1 "^$1=" "${BUILD_SCRIPT}" | cut -d '"' -f 2 || true)"
+  if [ -z "${value}" ]; then
+    echo "Could not read $1 from ${BUILD_SCRIPT}" >&2
+    exit 1
+  fi
+  printf '%s' "${value}"
+}
+KERNELSU_SHA="$(pin_value KERNELSU_SHA)"
+ANYKERNEL_SHA="$(pin_value ANYKERNEL_SHA)"
+GCC64_SHA="$(pin_value GCC64_SHA)"
+GCC32_SHA="$(pin_value GCC32_SHA)"
+CLANG_VERSION="ZyCromerZ Clang $(pin_value CLANG_VERSION)"
 
 KERNEL_HEAD_SHA="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 BUILD_DATE="$(date -u '+%d %b %Y')"
@@ -73,13 +84,13 @@ generate() {
     local subjects
     subjects="$(git log --no-merges --format='%s' "${PREVIOUS_TAG}..HEAD" || true)"
     if [ -n "${subjects}" ]; then
-      changelog_group "Features" '^(feat|feature)(\(|:)' "${subjects}"
-      changelog_group "Fixes" '^fix(\(|:)' "${subjects}"
-      changelog_group "Performance" '^perf(\(|:)' "${subjects}"
-      changelog_group "CI and build" '^(ci|build|chore)(\(|:)' "${subjects}"
-      changelog_group "Documentation" '^docs(\(|:)' "${subjects}"
+      changelog_group "Features" '^(feat|feature)(\([^)]*\))?!?:' "${subjects}"
+      changelog_group "Fixes" '^fix(\([^)]*\))?!?:' "${subjects}"
+      changelog_group "Performance" '^perf(\([^)]*\))?!?:' "${subjects}"
+      changelog_group "CI and build" '^(ci|build|chore)(\([^)]*\))?!?:' "${subjects}"
+      changelog_group "Documentation" '^docs(\([^)]*\))?!?:' "${subjects}"
       local other
-      other="$(printf '%s\n' "${subjects}" | grep -vE '^(feat|feature|fix|perf|ci|build|chore|docs)(\(|:)' || true)"
+      other="$(printf '%s\n' "${subjects}" | grep -vE '^(feat|feature|fix|perf|ci|build|chore|docs)(\([^)]*\))?!?:' || true)"
       if [ -n "${other}" ]; then
         changelog_group "Kernel and upstream" '.' "${other}"
       fi
@@ -103,7 +114,7 @@ generate() {
   echo
   echo "### Rollback"
   echo
-  echo "Restore your backed-up \`boot\` and \`dtbo\` partitions in recovery, or reflash your ROM boot image. Your data partition is not touched by this kernel."
+  echo "Restore your backed-up \`boot\` and \`dtbo\` partitions in recovery, or reflash your ROM \`boot\` and \`dtbo\` images. Your data partition is not touched by this kernel."
   echo
   echo "### Components"
   echo
