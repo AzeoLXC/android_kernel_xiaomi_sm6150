@@ -68,7 +68,7 @@ generate() {
   echo "For the Xiaomi Redmi Note 10 Pro (\`sweet\`) and Redmi Note 10 Pro Max (\`sweetin\`). Built ${BUILD_DATE} from commit \`${KERNEL_HEAD_SHA}\`."
   echo
   echo "> [!IMPORTANT]"
-  echo "> For AOSP-based custom ROMs on Android 14, 15, or 16. **Not for MIUI or HyperOS.**"
+  echo "> For AOSP-based custom ROMs on Android 14, 15, or 16. Android 17, including QPR2, is experimental and depends on ROM-side compatibility with older kernels. **Not for MIUI or HyperOS.**"
   echo
   echo "### Compatibility"
   echo
