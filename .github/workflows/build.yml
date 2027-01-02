@@ -146,7 +146,7 @@ jobs:
           CLANG_TARBALL_SHA256: ${{ vars.CLANG_TARBALL_SHA256 }}
         run: |
           scripts/azeo/build.sh "${VERSION}" "${GITHUB_WORKSPACE}/dist"
-          ZIP_SHA256="$(awk '{print $1}' "dist/${ZIP_NAME}.sha256")"
+          ZIP_SHA256="$(sha256sum "dist/${ZIP_NAME}" | awk '{print $1}')"
           echo "zip_sha256=${ZIP_SHA256}" >> "${GITHUB_OUTPUT}"
 
       - name: Upload build artifacts
@@ -155,7 +155,6 @@ jobs:
           name: ${{ steps.version.outputs.zip_name }}
           path: |
             dist/${{ steps.version.outputs.zip_name }}
-            dist/${{ steps.version.outputs.zip_name }}.sha256
             dist/build-manifest.txt
           retention-days: 14
           compression-level: 0
