@@ -106,8 +106,8 @@ generate() {
   fi
   echo "### Install"
   echo
-  echo "1. Download \`${ZIP_NAME}\` and \`${ZIP_NAME}.sha256\` below."
-  echo "2. Verify the checksum: \`sha256sum -c ${ZIP_NAME}.sha256\`"
+  echo "1. Download \`${ZIP_NAME}\` below."
+  echo "2. Verify the download against the SHA-256 digest GitHub shows for the asset, also listed under Checksum below."
   echo "3. Back up \`boot\` and \`dtbo\` in recovery."
   echo "4. Flash the zip in recovery. Do not wipe system or data."
   echo "5. Reboot to system and install a matching KernelSU manager if you want root."
