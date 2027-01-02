@@ -37,6 +37,28 @@ REQUIRED_CONFIGS=(
   CONFIG_BQ2597X_CHARGE_PUMP
 )
 
+PLATFORM_CONFIGS=(
+  CONFIG_BPF
+  CONFIG_BPF_SYSCALL
+  CONFIG_BPF_JIT
+  CONFIG_CGROUP_BPF
+  CONFIG_CGROUPS
+  CONFIG_MEMCG
+  CONFIG_MEMCG_SWAP
+  CONFIG_PSI
+  CONFIG_ANDROID_BINDER_IPC
+  CONFIG_ANDROID_BINDERFS
+  CONFIG_ASHMEM
+  CONFIG_FUSE_FS
+  CONFIG_EROFS_FS
+  CONFIG_INCREMENTAL_FS
+  CONFIG_DM_VERITY
+  CONFIG_FS_ENCRYPTION
+  CONFIG_FS_VERITY
+  CONFIG_SECURITY_SELINUX
+  CONFIG_IKCONFIG_PROC
+)
+
 OPTIONAL_CONFIGS=(
   CONFIG_KSU_SUSFS_TRY_UMOUNT
 )
@@ -242,7 +264,7 @@ config_args=(
   --set-str CONFIG_LOCALVERSION "${LOCALVERSION}"
   -d CONFIG_LOCALVERSION_AUTO
 )
-for cfg in "${REQUIRED_CONFIGS[@]}" "${OPTIONAL_CONFIGS[@]}"; do
+for cfg in "${REQUIRED_CONFIGS[@]}" "${PLATFORM_CONFIGS[@]}" "${OPTIONAL_CONFIGS[@]}"; do
   config_args+=( -e "${cfg}" )
 done
 scripts/config "${config_args[@]}"
@@ -251,7 +273,7 @@ make O=out ARCH=arm64 olddefconfig
 
 log "Verifying required configs in out/.config"
 missing=()
-for cfg in "${REQUIRED_CONFIGS[@]}"; do
+for cfg in "${REQUIRED_CONFIGS[@]}" "${PLATFORM_CONFIGS[@]}"; do
   grep -qx "${cfg}=y" out/.config || missing+=( "${cfg}" )
 done
 if [ "${#missing[@]}" -gt 0 ]; then
@@ -383,7 +405,7 @@ CLANG_VERSION_STRING="$("${CLANG_PATH}/bin/clang" --version | head -n 1)"
   echo "=========================="
   echo "Version: ${VERSION}"
   echo "Device: Redmi Note 10 Pro / Pro Max (sweet / sweetin)"
-  echo "ROM target: AOSP-based Android 14, 15, or 16 (not MIUI or HyperOS)"
+  echo "ROM target: AOSP-based Android 14, 15, or 16; Android 17 including QPR2 is experimental and depends on ROM-side BPF compatibility (not MIUI or HyperOS)"
   echo "Root: KernelSU with SuSFS (manager app installed separately)"
   echo "Zip: ${ZIP_NAME}"
   echo "Zip SHA-256: ${ZIP_SHA256}"
@@ -413,7 +435,7 @@ CLANG_VERSION_STRING="$("${CLANG_PATH}/bin/clang" --version | head -n 1)"
   echo
   echo "Enabled configs (verified in final .config)"
   echo "-------------------------------------------"
-  for cfg in "${REQUIRED_CONFIGS[@]}" "${OPTIONAL_CONFIGS[@]}"; do
+  for cfg in "${REQUIRED_CONFIGS[@]}" "${PLATFORM_CONFIGS[@]}" "${OPTIONAL_CONFIGS[@]}"; do
     if grep -qx "${cfg}=y" out/.config; then
       echo "${cfg}=y"
     else
