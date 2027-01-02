@@ -47,7 +47,6 @@ jobs:
           ZIP_SHA256: ${{ needs.build.outputs.zip_sha256 }}
         run: |
           cd dist
-          sha256sum -c "${ZIP_NAME}.sha256"
           ACTUAL_SHA256="$(sha256sum "${ZIP_NAME}" | awk '{print $1}')"
           if [ "${ACTUAL_SHA256}" != "${ZIP_SHA256}" ]; then
             echo "Downloaded zip SHA-256 ${ACTUAL_SHA256} does not match build output ${ZIP_SHA256}" >&2
@@ -74,5 +73,4 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             dist/${{ needs.build.outputs.zip_name }}
-            dist/${{ needs.build.outputs.zip_name }}.sha256
             dist/build-manifest.txt
