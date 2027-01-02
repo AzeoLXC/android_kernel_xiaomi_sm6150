@@ -273,7 +273,7 @@ config_args=(
   --set-str CONFIG_LOCALVERSION "${LOCALVERSION}"
   -d CONFIG_LOCALVERSION_AUTO
 )
-for cfg in "${REQUIRED_CONFIGS[@]}" "${PLATFORM_CONFIGS[@]}" "${OPTIONAL_CONFIGS[@]}"; do
+for cfg in "${REQUIRED_CONFIGS[@]}" "${OPTIONAL_CONFIGS[@]}"; do
   config_args+=( -e "${cfg}" )
 done
 scripts/config "${config_args[@]}"
