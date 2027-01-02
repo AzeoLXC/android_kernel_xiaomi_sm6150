@@ -420,6 +420,11 @@ CLANG_VERSION_STRING="$("${CLANG_PATH}/bin/clang" --version | head -n 1)"
       echo "${cfg} not enabled"
     fi
   done
+  if grep -qx 'CONFIG_KSU_HACK_ARM64_BRANCH_LINK=y' out/.config; then
+    echo "CONFIG_KSU_HACK_ARM64_BRANCH_LINK=y (info only, not forced by this script; conflicts with CONFIG_KSU_TAMPER_SYSCALL_TABLE)"
+  else
+    echo "CONFIG_KSU_HACK_ARM64_BRANCH_LINK not enabled (info only, not forced by this script)"
+  fi
   grep -E '^CONFIG_LOCALVERSION=' out/.config || true
 } > "${MANIFEST_PATH}"
 
