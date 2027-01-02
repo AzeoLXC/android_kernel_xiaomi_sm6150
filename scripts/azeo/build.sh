@@ -93,8 +93,8 @@ rm -f "${OUTPUT_DIR}/${ZIP_NAME}" "${OUTPUT_DIR}/${ZIP_NAME}.sha256" \
   "${OUTPUT_DIR}/build-manifest.txt"
 
 export SOURCE_DATE_EPOCH
-export KBUILD_BUILD_USER="Azeo"
-export KBUILD_BUILD_HOST="AzeoLab"
+export KBUILD_BUILD_USER="azeo"
+export KBUILD_BUILD_HOST="buildhost"
 export KBUILD_BUILD_TIMESTAMP="$(date -u -d "@${SOURCE_DATE_EPOCH}" '+%Y-%m-%d %H:%M:%S UTC' 2>/dev/null || date -u '+%Y-%m-%d %H:%M:%S UTC')"
 export ZERO_AR_DATE=1
 export TZ=UTC
