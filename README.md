@@ -70,13 +70,14 @@ Older Azeo Kernel builds are kept in the
 
 ## Install
 
-1. Download the zip from the release page.
+1. Download the zip and its `.sha256` file from the release page, then verify
+   the checksum with `sha256sum -c AzeoKernel-sweet-vX.Y.Z.zip.sha256`.
 2. **Back up your `boot` and `dtbo` partitions in recovery.** This backup is
    your way back if anything goes wrong. Do not skip it.
 3. Flash the zip in recovery. Do not wipe system or data.
 4. Reboot to system.
 5. If you want root, install a KernelSU manager app that matches the
-   KernelSU version named in the release notes. The manager is not included
+   KernelSU commit named in the release notes. The manager is not included
    in the zip.
 
 Updating is the same: download the newer zip and flash it over the old one.
@@ -88,7 +89,7 @@ If the phone does not boot or behaves badly:
 
 1. Reboot to recovery.
 2. Restore your backed-up `boot` and `dtbo` partitions, or reflash your ROM's
-   boot image.
+   `boot` and `dtbo` images.
 3. Reboot to system.
 
 ## Support
