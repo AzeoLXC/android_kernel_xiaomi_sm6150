@@ -1,4 +1,4 @@
-name: Azeo Kernel Release
+name: Release
 
 "on":
   push:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Azeo Kernel release
+    name: Build CI
     uses: ./.github/workflows/build.yml
     with:
       version: ${{ github.ref_name }}
@@ -22,7 +22,7 @@ jobs:
       contents: read
 
   publish:
-    name: Publish Azeo Kernel release
+    name: Release
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -68,7 +68,7 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
         with:
           tag_name: ${{ needs.build.outputs.version }}
-          name: "Azeo Kernel ${{ needs.build.outputs.version }} · sweet / sweetin"
+          name: "Azeo Kernel ${{ needs.build.outputs.version }}"
           body_path: release-notes.md
           prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
