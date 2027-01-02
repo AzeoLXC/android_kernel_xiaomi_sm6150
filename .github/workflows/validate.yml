@@ -72,6 +72,18 @@ jobs:
               exit 1
             fi
           done
+          for pin in KERNELSU_SHA ANYKERNEL_SHA GCC64_SHA GCC32_SHA; do
+            value="$(grep -m 1 "^${pin}=" scripts/azeo/build.sh | cut -d '"' -f 2)"
+            if ! printf '%s' "${value}" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "${pin} must be a quoted lowercase 40-hex commit SHA, got: ${value}" >&2
+              exit 1
+            fi
+          done
+          value="$(grep -m 1 '^CLANG_TARBALL_SHA256_DEFAULT=' scripts/azeo/build.sh | cut -d '"' -f 2)"
+          if ! printf '%s' "${value}" | grep -Eq '^[0-9a-f]{64}$'; then
+            echo "CLANG_TARBALL_SHA256_DEFAULT must be a quoted lowercase SHA-256 hex digest, got: ${value}" >&2
+            exit 1
+          fi
 
   release-notes:
     name: Validation / Release Notes
