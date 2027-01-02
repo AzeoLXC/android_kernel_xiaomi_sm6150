@@ -20,6 +20,8 @@ into the zip.
 
 > [!IMPORTANT]
 > Azeo Kernel is for **AOSP-based custom ROMs on Android 14, 15, or 16**.
+> Android 17, including QPR2, is **experimental** and only expected to work
+> on ROMs that already handle older kernels.
 > It is **not for MIUI or HyperOS**. Flashing it there is unsupported and can
 > leave your phone unable to boot.
 
@@ -27,14 +29,18 @@ into the zip.
 
 - **Devices:** Redmi Note 10 Pro (`sweet`) and Redmi Note 10 Pro Max
   (`sweetin`)
-- **ROMs:** AOSP-based custom ROMs targeting Android 14, 15, or 16
+- **ROMs:** AOSP-based custom ROMs targeting Android 14, 15, or 16, with
+  Android 17 and QPR2 as experimental targets
 - **Required:** unlocked bootloader and a custom recovery such as TWRP,
   OrangeFox, or Lineage Recovery
 - **Charging:** both LN8000 and BQ2597X charge pump variants are supported
 
 Android 14 to 16 is the target range, not a promise that every ROM works
-perfectly. ROMs differ under the hood, so keep a backup and use the rollback
-steps if your ROM misbehaves.
+perfectly. Android 17 assumes a newer BPF subsystem than this 4.14 kernel
+provides, so QPR2 builds only have a chance on ROMs that ship their own
+compatibility handling for older kernels. This kernel does not spoof its
+version to pretend otherwise. ROMs differ under the hood, so keep a backup
+and use the rollback steps if your ROM misbehaves.
 
 ## Highlights
 
