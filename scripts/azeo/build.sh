@@ -306,6 +306,8 @@ if grep -qx 'CONFIG_LOCALVERSION_AUTO=y' out/.config; then
 fi
 
 log "Building kernel with ${JOBS} jobs"
+rm -f out/arch/arm64/boot/Image.gz out/arch/arm64/boot/dtbo.img \
+  out/arch/arm64/boot/dtb.img
 BUILD_START="${SECONDS}"
 make -j"${JOBS}" O=out ARCH=arm64 \
   LLVM=1 \
