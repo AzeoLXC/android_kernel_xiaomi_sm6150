@@ -54,16 +54,31 @@ case "${VERSION}" in
     die "Invalid version label: ${VERSION}"
     ;;
 esac
+[ "${#VERSION}" -le 64 ] || die "Version label too long: ${VERSION}"
 OUTPUT_DIR="${2:-${OUTPUT_DIR:-${ROOT}/dist}}"
 DEPS_DIR="${AZEO_DEPS_DIR:-${ROOT}/.azeo-deps}"
 JOBS="${JOBS:-$(nproc)}"
+case "${JOBS}" in
+  "" | *[!0-9]* | 0*)
+    die "JOBS must be a positive integer, got: ${JOBS}"
+    ;;
+esac
 ZIP_NAME="AzeoKernel-sweet-${VERSION}.zip"
 
 mkdir -p "${DEPS_DIR}" "${OUTPUT_DIR}"
+DEPS_DIR="$(cd "${DEPS_DIR}" && pwd)"
+OUTPUT_DIR="$(cd "${OUTPUT_DIR}" && pwd)"
+rm -f "${OUTPUT_DIR}/${ZIP_NAME}" "${OUTPUT_DIR}/${ZIP_NAME}.sha256" \
+  "${OUTPUT_DIR}/build-manifest.txt"
 
 if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
   SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD 2>/dev/null || date +%s)"
 fi
+case "${SOURCE_DATE_EPOCH}" in
+  "" | *[!0-9]*)
+    die "SOURCE_DATE_EPOCH must be a non-negative integer, got: ${SOURCE_DATE_EPOCH}"
+    ;;
+esac
 export SOURCE_DATE_EPOCH
 export KBUILD_BUILD_USER="Azeo"
 export KBUILD_BUILD_HOST="AzeoLab"
@@ -77,8 +92,10 @@ fetch_pinned() {
   local name="$1" repo="$2" sha="$3"
   local dir="${DEPS_DIR}/${name}"
 
-  if [ -d "${dir}/.git" ] && [ "$(git -C "${dir}" rev-parse HEAD 2>/dev/null || true)" = "${sha}" ]; then
-    log "${name} already at ${sha}"
+  if [ -d "${dir}/.git" ] && [ "$(git -C "${dir}" rev-parse HEAD 2>/dev/null || true)" = "${sha}" ] \
+    && git -C "${dir}" reset --hard --quiet HEAD 2>/dev/null \
+    && git -C "${dir}" clean -fdx --quiet 2>/dev/null; then
+    log "${name} already at ${sha}, tree reset to pristine"
     return 0
   fi
 
@@ -227,6 +244,7 @@ if grep -qx 'CONFIG_LOCALVERSION_AUTO=y' out/.config; then
 fi
 
 log "Building kernel with ${JOBS} jobs"
+BUILD_START="${SECONDS}"
 make -j"${JOBS}" O=out ARCH=arm64 \
   LLVM=1 \
   LLVM_IAS=1 \
@@ -235,6 +253,7 @@ make -j"${JOBS}" O=out ARCH=arm64 \
   CLANG_TRIPLE=aarch64-linux-gnu- \
   CROSS_COMPILE="${GCC64_PATH}/bin/aarch64-elf-" \
   CROSS_COMPILE_ARM32="${GCC32_PATH}/bin/arm-eabi-"
+log "Kernel build took $((SECONDS - BUILD_START))s"
 
 for artifact in Image.gz dtbo.img dtb.img; do
   [ -f "out/arch/arm64/boot/${artifact}" ] \
@@ -258,7 +277,7 @@ sed -i 's/^kernel\.string=.*/kernel.string=Azeo Kernel for Redmi Note 10 Pro \/ 
 sed -i 's/^do\.devicecheck=.*/do.devicecheck=1/' "${STAGING}/anykernel.sh"
 sed -i 's/^device\.name1=.*/device.name1=sweet/' "${STAGING}/anykernel.sh"
 sed -i 's/^device\.name2=.*/device.name2=sweetin/' "${STAGING}/anykernel.sh"
-sed -i 's/^\(device\.name[3-9]\)=.*/\1=/' "${STAGING}/anykernel.sh"
+sed -i 's/^\(device\.name\([3-9]\|[0-9]\{2,\}\)\)=.*/\1=/' "${STAGING}/anykernel.sh"
 
 grep -qx 'kernel.string=Azeo Kernel for Redmi Note 10 Pro / Pro Max' "${STAGING}/anykernel.sh" \
   || die "AnyKernel3 kernel.string was not set. The pinned AnyKernel3 layout may have changed."
@@ -268,6 +287,9 @@ grep -qx 'device.name1=sweet' "${STAGING}/anykernel.sh" \
   || die "AnyKernel3 device.name1 was not set to sweet. The pinned AnyKernel3 layout may have changed."
 grep -qx 'device.name2=sweetin' "${STAGING}/anykernel.sh" \
   || die "AnyKernel3 device.name2 was not set to sweetin. The pinned AnyKernel3 layout may have changed."
+if grep -qE '^device\.name([3-9]|[0-9]{2,})=.+' "${STAGING}/anykernel.sh"; then
+  die "AnyKernel3 still lists extra devices beyond sweet/sweetin. The pinned AnyKernel3 layout may have changed."
+fi
 
 cp out/arch/arm64/boot/Image.gz "${STAGING}/Image.gz"
 cp out/arch/arm64/boot/dtbo.img "${STAGING}/dtbo.img"
@@ -367,3 +389,6 @@ log "Done. Output in ${OUTPUT_DIR}:"
 log "  ${ZIP_NAME}"
 log "  ${ZIP_NAME}.sha256"
 log "  build-manifest.txt"
+if [ -n "$(git status --porcelain -- drivers/Makefile drivers/Kconfig 2>/dev/null)" ]; then
+  log "Note: KernelSU integration modified tracked drivers/Makefile and/or drivers/Kconfig in this checkout. Do not commit those lines; a fresh clone has no drivers/kernelsu until this script runs."
+fi
