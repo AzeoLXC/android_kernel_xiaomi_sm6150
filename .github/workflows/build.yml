@@ -6,6 +6,11 @@ name: Build CI
       - stable
     paths-ignore:
       - "README.md"
+      - "Documentation/**"
+      - "COPYING"
+      - "CREDITS"
+      - "MAINTAINERS"
+      - ".mailmap"
       - ".gitignore"
       - ".github/ISSUE_TEMPLATE/**"
       - ".github/dependabot.yml"
