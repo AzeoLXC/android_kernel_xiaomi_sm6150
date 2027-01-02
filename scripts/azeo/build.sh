@@ -2,7 +2,7 @@
 set -euo pipefail
 
 KERNELSU_REPO="https://github.com/MasMasBertelur/KernelSU.git"
-KERNELSU_SHA="5b9fd20d30f6a9e3158e0ba3b2c3c7114a76062a"
+KERNELSU_SHA="90a962a7cda600fe99b65269eaa5bdd2b0d1dd2a"
 
 ANYKERNEL_REPO="https://github.com/MasMasBertelur/Anykernel3.git"
 ANYKERNEL_SHA="a1777bc19c1de18741a32e34c870b72f838380dd"
@@ -48,6 +48,15 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 cd "${ROOT}"
 
+[ "$(uname -s)" = "Linux" ] \
+  || die "This build script requires Linux with GNU userland, got $(uname -s). Run it on Linux or in CI."
+for tool in awk curl git grep make mktemp nproc python3 readlink sed sha256sum stat tar uname; do
+  command -v "${tool}" >/dev/null 2>&1 \
+    || die "Required tool not found in PATH: ${tool}"
+done
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' \
+  || die "Python 3.9 or newer is required, got $(python3 --version 2>&1)"
+
 VERSION="${1:-${VERSION:-dev}}"
 case "${VERSION}" in
   "" | .* | -* | *[!A-Za-z0-9._-]*)
@@ -65,12 +74,6 @@ case "${JOBS}" in
 esac
 ZIP_NAME="AzeoKernel-sweet-${VERSION}.zip"
 
-mkdir -p "${DEPS_DIR}" "${OUTPUT_DIR}"
-DEPS_DIR="$(cd "${DEPS_DIR}" && pwd)"
-OUTPUT_DIR="$(cd "${OUTPUT_DIR}" && pwd)"
-rm -f "${OUTPUT_DIR}/${ZIP_NAME}" "${OUTPUT_DIR}/${ZIP_NAME}.sha256" \
-  "${OUTPUT_DIR}/build-manifest.txt"
-
 if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
   SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD 2>/dev/null || date +%s)"
 fi
@@ -79,6 +82,16 @@ case "${SOURCE_DATE_EPOCH}" in
     die "SOURCE_DATE_EPOCH must be a non-negative integer, got: ${SOURCE_DATE_EPOCH}"
     ;;
 esac
+if [ "${#SOURCE_DATE_EPOCH}" -gt 10 ] || [ "${SOURCE_DATE_EPOCH}" -gt 4102444800 ]; then
+  die "SOURCE_DATE_EPOCH is out of the supported range (up to 2100-01-01), got: ${SOURCE_DATE_EPOCH}"
+fi
+
+mkdir -p "${DEPS_DIR}" "${OUTPUT_DIR}"
+DEPS_DIR="$(cd "${DEPS_DIR}" && pwd)"
+OUTPUT_DIR="$(cd "${OUTPUT_DIR}" && pwd)"
+rm -f "${OUTPUT_DIR}/${ZIP_NAME}" "${OUTPUT_DIR}/${ZIP_NAME}.sha256" \
+  "${OUTPUT_DIR}/build-manifest.txt"
+
 export SOURCE_DATE_EPOCH
 export KBUILD_BUILD_USER="Azeo"
 export KBUILD_BUILD_HOST="AzeoLab"
@@ -119,13 +132,25 @@ fetch_clang() {
   local hash_file="${DEPS_DIR}/clang.tarball.sha256"
   local expected="${CLANG_TARBALL_SHA256:-${CLANG_TARBALL_SHA256_DEFAULT}}"
 
-  if [ -x "${dir}/bin/clang" ] && [ -f "${hash_file}" ] \
-    && [ "$(cat "${hash_file}")" = "${expected}" ]; then
+  local clang_version=""
+  if [ -x "${dir}/bin/clang" ]; then
+    clang_version="$("${dir}/bin/clang" --version 2>/dev/null || true)"
+  fi
+  if [ -x "${dir}/bin/clang" ] && [ -x "${dir}/bin/ld.lld" ] \
+    && [ -f "${dir}/.azeo-verified" ] \
+    && [ "$(cat "${dir}/.azeo-verified")" = "${expected}" ] \
+    && [ -f "${hash_file}" ] \
+    && [ "$(cat "${hash_file}")" = "${expected}" ] \
+    && case "${clang_version}" in
+         *"${CLANG_VERSION%%-*}"*) true ;;
+         *) false ;;
+       esac; then
     log "Clang already present in ${dir} with verified tarball SHA-256"
   else
     log "Downloading ZyCromerZ Clang ${CLANG_VERSION}"
     rm -rf "${dir}"
-    curl -fL --retry 3 -o "${tarball}" "${CLANG_TARBALL_URL}" \
+    curl -fL --retry 3 --connect-timeout 30 --max-time 1800 \
+      -o "${tarball}" "${CLANG_TARBALL_URL}" \
       || die "Failed to download Clang tarball from ${CLANG_TARBALL_URL}"
     local observed
     observed="$(sha256sum "${tarball}" | awk '{print $1}')"
@@ -138,7 +163,10 @@ fetch_clang() {
     rm -f "${tarball}"
     [ -x "${dir}/bin/clang" ] \
       || die "Clang binary not found at ${dir}/bin/clang after extraction"
+    [ -x "${dir}/bin/ld.lld" ] \
+      || die "Clang linker not found at ${dir}/bin/ld.lld after extraction"
     printf '%s\n' "${observed}" > "${hash_file}"
+    printf '%s\n' "${observed}" > "${dir}/.azeo-verified"
     log "Clang tarball SHA-256 verified before extraction"
   fi
 
@@ -256,8 +284,8 @@ make -j"${JOBS}" O=out ARCH=arm64 \
 log "Kernel build took $((SECONDS - BUILD_START))s"
 
 for artifact in Image.gz dtbo.img dtb.img; do
-  [ -f "out/arch/arm64/boot/${artifact}" ] \
-    || die "Required build artifact missing: out/arch/arm64/boot/${artifact}"
+  [ -s "out/arch/arm64/boot/${artifact}" ] \
+    || die "Required build artifact missing or empty: out/arch/arm64/boot/${artifact}"
 done
 log "All required artifacts present: Image.gz, dtbo.img, dtb.img"
 
@@ -266,6 +294,14 @@ trap 'rm -rf "${STAGING}"' EXIT
 
 cp -a "${ANYKERNEL_PATH}/." "${STAGING}/"
 rm -rf "${STAGING}/.git"
+
+for installer_file in anykernel.sh \
+  META-INF/com/google/android/update-binary \
+  META-INF/com/google/android/updater-script \
+  tools/ak3-core.sh tools/busybox tools/magiskboot; do
+  [ -f "${STAGING}/${installer_file}" ] \
+    || die "AnyKernel3 installer file missing: ${installer_file}. The pinned AnyKernel3 layout may have changed."
+done
 
 cat > "${STAGING}/banner" <<'EOF'
 Azeo Kernel
