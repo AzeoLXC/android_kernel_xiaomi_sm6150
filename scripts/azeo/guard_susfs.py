@@ -87,10 +87,13 @@ def guard_handler(kernelsu_dir: Path) -> str:
         )
 
     guard_line = f"#ifdef {GUARD}"
-    if guard_line in source[max(0, start - 160) : start]:
+    line_start = source.rfind("\n", 0, start) + 1
+    previous_lines = [
+        line.strip() for line in source[:line_start].split("\n") if line.strip()
+    ]
+    if previous_lines and previous_lines[-1] == guard_line:
         return "already guarded"
 
-    line_start = source.rfind("\n", 0, start) + 1
     brace = source.find("{", start)
     if brace < 0:
         raise fail("Could not find the opening brace of the SuSFS UID-filter handler.")
