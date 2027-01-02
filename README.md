@@ -61,8 +61,8 @@ Get the latest build from the
 
 - `AzeoKernel-sweet-vX.Y.Z.zip` is the file you flash. One zip covers both
   `sweet` and `sweetin`, and the installer checks your device before flashing.
-- `AzeoKernel-sweet-vX.Y.Z.zip.sha256` lets you verify the download was not
-  corrupted.
+- GitHub shows the SHA-256 digest of the zip on the release page, so you can
+  verify the download was not corrupted.
 - `build-manifest.txt` lists exactly what the release was built from.
 
 Older Azeo Kernel builds are kept in the
@@ -70,8 +70,8 @@ Older Azeo Kernel builds are kept in the
 
 ## Install
 
-1. Download the zip and its `.sha256` file from the release page, then verify
-   the checksum with `sha256sum -c AzeoKernel-sweet-vX.Y.Z.zip.sha256`.
+1. Download the zip from the release page, then verify it against the SHA-256
+   digest GitHub shows for the asset.
 2. **Back up your `boot` and `dtbo` partitions in recovery.** This backup is
    your way back if anything goes wrong. Do not skip it.
 3. Flash the zip in recovery. Do not wipe system or data.
